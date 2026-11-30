@@ -71,6 +71,10 @@ jobs:
       - name: Arnés con lint, formato, tipos y Vitest del proyecto
         id: pruebas
         run: node .harness/harness.mjs init
+      - name: Validar la selección ejecutada por el arnés
+        env:
+          MODO: ${{ steps.pruebas.outputs.modo }}
+        run: test "$MODO" = full || test "$MODO" = affected
       - name: Verificar el sitio estático y sus cinco puertas
         if: steps.pruebas.outputs.modo == 'full'
         run: pnpm build

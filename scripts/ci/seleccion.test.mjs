@@ -1,4 +1,5 @@
 import { test } from 'node:test'
+import { spawnSync } from 'node:child_process'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { selectScope } from '../../.harness/ci-scope.mjs'
@@ -54,4 +55,18 @@ test('las familias ordinarias no reservan la imagen de citas ni publican en Page
   assert.match(ci, /run: pnpm build/)
   assert.match(ci, /run: pnpm audit --audit-level high/)
   assert.match(ci, /needs: \[root-harness, python-example, node-example, mutacion, auditoria\]/)
+})
+
+test('una salida vacía o inesperada del arnés hace fallar el trabajo', () => {
+  const ci = readFileSync('.github/workflows/harness-ci.yml', 'utf8')
+  const comando = ci.match(/MODO: \$\{\{ steps.pruebas.outputs.modo \}\}\n        run: (.+)/)?.[1]
+  assert.ok(comando)
+  for (const [modo, estado] of [
+    ['', 1],
+    ['desconocido', 1],
+    ['full', 0],
+    ['affected', 0],
+  ]) {
+    assert.equal(spawnSync('bash', ['-c', comando], { env: { MODO: modo } }).status, estado)
+  }
 })
