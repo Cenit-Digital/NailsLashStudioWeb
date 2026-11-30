@@ -195,6 +195,36 @@ describe('@s2 el agregado es UNA LÍNEA: plataforma declarada, enlace a la fuent
   })
 })
 
+// Stryker añade llamadas con IDs numéricos en su sandbox. El control de fuente conserva todos
+// los demás bytes, incluidos literales en las ramas mutadas y en las expresiones de JSX.
+async function sinIdsDeStryker(fuente: string): Promise<string> {
+  const ts = await import('typescript')
+  const archivo = ts.createSourceFile(
+    'Resenas.tsx',
+    fuente,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TSX,
+  )
+  const caracteres = fuente.split('')
+  function visitar(nodo: import('typescript').Node): void {
+    if (
+      ts.isCallExpression(nodo) &&
+      ts.isIdentifier(nodo.expression) &&
+      ['stryCov_9fa48', 'stryMutAct_9fa48'].includes(nodo.expression.text)
+    ) {
+      for (const id of nodo.arguments) {
+        if (ts.isStringLiteral(id) && /^\d+$/.test(id.text)) {
+          caracteres.fill(' ', id.getStart(archivo), id.end)
+        }
+      }
+    }
+    ts.forEachChild(nodo, visitar)
+  }
+  visitar(archivo)
+  return caracteres.join('')
+}
+
 describe('@s3 el componente LEE el módulo del dato: sus valores salen del objeto, sin segunda copia', () => {
   it('@s3 el horneado pinta nota, total, plataforma, href y fecha derivados del módulo real', () => {
     // La prueba de que «el componente lo lee» la remata Stryker POR VALOR (mutar 4.9 o 1239 en el
@@ -208,10 +238,28 @@ describe('@s3 el componente LEE el módulo del dato: sus valores salen del objet
     expect(horneado).toContain('23/07/2026')
   })
 
-  it('@s3 en el JSX no vive una segunda copia de ningún valor del agregado: los bytes del componente no traen los literales', () => {
+  it('@s3 distingue los IDs instrumentados de los datos que sí aparecen en el JSX', async () => {
+    const codigo = `
+      stryCov_9fa48("1239", "2026");
+      const total = stryMutAct_9fa48("1239") ? 1239 : 2;
+      const fecha = otraFuncion("2026");
+      const texto = <span>1.239 opiniones</span>;
+      const cadena = 'stryCov_9fa48("1239")';
+    `
+    const fuente = await sinIdsDeStryker(codigo)
+    expect(fuente).not.toContain('stryCov_9fa48("1239", "2026")')
+    expect(fuente).not.toContain('stryMutAct_9fa48("1239")')
+    expect(fuente).toContain('? 1239 : 2')
+    expect(fuente).toContain('otraFuncion("2026")')
+    expect(fuente).toContain('<span>1.239 opiniones</span>')
+    expect(fuente).toContain(`'stryCov_9fa48("1239")'`)
+  })
+
+  it('@s3 en el JSX no vive una segunda copia de ningún valor del agregado: los bytes del componente no traen los literales', async () => {
     // Si el JSX llevara su propia copia («4,9», «1.239», la URL…), mutar el módulo no cambiaría el
     // DOM y la mentira quedaría retratada. Se leen los BYTES del componente, escritos A MANO.
-    const fuente = readFileSync('src/components/Resenas.tsx', 'utf8')
+    const bytes = readFileSync('src/components/Resenas.tsx', 'utf8')
+    const fuente = process.env.STRYKER_MUTATOR_WORKER ? await sinIdsDeStryker(bytes) : bytes
 
     expect(fuente).not.toContain('4,9')
     expect(fuente).not.toContain('4.9')
