@@ -15,7 +15,7 @@ name: Imagen de la API de citas
 on:
   push:
     branches: [main]
-    paths: &rutas
+    paths:
       - "api/**"
       # El bundle incluye el catálogo, la disponibilidad y site.ts (y lo que importan).
       - "src/lib/**"
@@ -26,7 +26,19 @@ on:
       - "tools/ensamblar-imagen.py"
       - ".github/workflows/api-image.yml"
   pull_request:
-    paths: *rutas
+    # Las pruebas aisladas de la web no forman parte del bundle de la API.
+    paths:
+      - 'api/**'
+      - 'src/lib/**'
+      - '!src/lib/horario.test.ts'
+      - '!src/lib/partir-nombre.test.ts'
+      - '!src/lib/resenas-agregado.test.ts'
+      - 'package.json'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'tsconfig.json'
+      - 'tools/ensamblar-imagen.py'
+      - '.github/workflows/api-image.yml'
   workflow_dispatch:
 
 permissions:
@@ -225,7 +237,7 @@ jobs:
             GOOGLE_REFRESH_TOKEN=humo CITAS_REMITENTE=humo@example.com CITAS_EMAIL_SALON=humo@example.com \
             TURNSTILE_SECRETO=humo DATABASE_URL='postgresql://humo@127.0.0.1:1/no_existe' \
             node /app/servidor.mjs >"$log" 2>&1 &
-          node -e '
+          node - <<'JS' || { cat "$log"; exit 1; }
             const pedir = async (ruta) => (await fetch(`http://127.0.0.1:8080${ruta}`)).status
             const esperar = (ms) => new Promise((r) => setTimeout(r, ms))
             ;(async () => {
@@ -239,7 +251,7 @@ jobs:
               }
               console.log("::error::la API no escuchó en 10 s"); process.exit(1)
             })()
-          ' || { cat "$log"; exit 1; }
+          JS
           cat "$log"
 
   # Solo en main: re-etiqueta en el registro el MISMO manifiesto que pasó el escaneo y el humo (sin reconstruir).

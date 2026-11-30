@@ -6,7 +6,7 @@
   "commands": {
     "install": "pnpm install",
     "lint": "pnpm typecheck && pnpm lint && pnpm format:check",
-    "test": "pnpm test",
+    "test": "node scripts/ci/seleccion.mjs",
     "mutate": "node tools/mutate.mjs {{target}}",
     "build": "pnpm build"
   },
