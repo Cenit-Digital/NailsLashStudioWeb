@@ -4,20 +4,34 @@ on:
   push:
     branches: [main]
   pull_request:
+  schedule:
+    - cron: "49 2 * * *"
   workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: nails-ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 env:
+  PR_BASE: ${{ github.event.pull_request.base.sha }}
+  PR_HEAD: ${{ github.event.pull_request.head.sha }}
   NO_COLOR: "1"
 
 jobs:
   root-harness:
     name: Arnés raíz (init)
     runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      modo: ${{ steps.pruebas.outputs.modo }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
       # pnpm ANTES de setup-node: desde setup-node@v5 el caché automático
       # (package-manager-cache, default true) detecta pnpm por el `packageManager`
       # de package.json e intenta invocarlo para el caché. Si pnpm no está en el
@@ -29,9 +43,41 @@ jobs:
         with:
           node-version: "22"
           cache: pnpm
-      - run: node .harness/harness.mjs init
+      - name: Instalar las dependencias exactas del proyecto
+        run: pnpm install --frozen-lockfile
+      - name: Validar los workflows de CI
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -fsSLo actionlint.tar.gz https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz
+          echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz' | sha256sum -c -
+          tar -xzf actionlint.tar.gz actionlint
+          cd "$GITHUB_WORKSPACE"
+          "$RUNNER_TEMP/actionlint" .github/workflows/harness-ci.yml .github/workflows/api-image.yml
+      - name: Buscar secretos
+        run: |
+          cd "$RUNNER_TEMP"
+          file=gitleaks_8.30.1_linux_x64.tar.gz
+          curl -fsSLo "$file" "https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/$file"
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  $file" | sha256sum -c -
+          tar -xzf "$file" gitleaks
+          cd "$GITHUB_WORKSPACE"
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$PR_BASE" =~ ^[0-9a-f]{40}$ && "$PR_HEAD" =~ ^[0-9a-f]{40}$ ]]; then
+            "$RUNNER_TEMP/gitleaks" git --redact --no-banner --log-opts="$PR_BASE..$PR_HEAD" .
+          else
+            "$RUNNER_TEMP/gitleaks" git --redact --no-banner .
+          fi
+      - name: Probar el contrato de selección y el reportero
+        run: node --test scripts/ci/*.test.mjs .harness/test/ci-report.test.mjs
+      - name: Arnés con lint, formato, tipos y Vitest del proyecto
+        id: pruebas
+        run: node .harness/harness.mjs init
+      - name: Verificar el sitio estático y sus cinco puertas
+        if: steps.pruebas.outputs.modo == 'full'
+        run: pnpm build
 
   python-example:
+    needs: root-harness
+    if: needs.root-harness.outputs.modo == 'full'
     name: Ejemplo Python (init + mutación 100%)
     runs-on: ubuntu-latest
     defaults:
@@ -58,6 +104,8 @@ jobs:
           node ../../.harness/harness.mjs mutate src/cli.py
 
   node-example:
+    needs: root-harness
+    if: needs.root-harness.outputs.modo == 'full'
     name: Ejemplo Node (init + mutación 100%)
     runs-on: ubuntu-latest
     defaults:
@@ -79,3 +127,58 @@ jobs:
           node ../../.harness/harness.mjs mutate src/notes.mjs
           node ../../.harness/harness.mjs mutate src/storage.mjs
           node ../../.harness/harness.mjs mutate src/cli.mjs
+
+  mutacion:
+    name: Mutación Stryker del proyecto
+    needs: root-harness
+    if: needs.root-harness.outputs.modo == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bin/harness mutate
+
+  auditoria:
+    name: Auditoría de dependencias
+    needs: root-harness
+    if: needs.root-harness.outputs.modo == 'full'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - run: pnpm audit --audit-level high
+
+  incidencia:
+    name: Registrar fallo o recuperación de main
+    needs: [root-harness, python-example, node-example, mutacion, auditoria]
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+      issues: write
+    concurrency:
+      group: incidencia-ci-main
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Actualizar incidencia de main
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          ESTADO: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'skipped') && 'success' || 'failure' }}
+          URL_RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node .harness/ci-report.mjs --event "$GITHUB_EVENT_NAME" --branch main --workflow 'Harness CI' --status "$ESTADO" --run-url "$URL_RUN"

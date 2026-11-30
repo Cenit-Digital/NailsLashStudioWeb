@@ -1,0 +1,2 @@
+# UUID público de idempotencia que espera el doble de Turnstile en el test.
+bfaa19ec9efaeaae9fc4c90a5167fd156c48dab9:api/src/turnstile.test.ts:generic-api-key:32

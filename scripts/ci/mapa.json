@@ -1,0 +1,23 @@
+{
+  "$schema": "../../.harness/ci-map.schema.json",
+  "version": 1,
+  "smoke": ["src/lib/site.test.ts"],
+  "sensitive": ["api/", "scripts/", "tools/", "examples/", "src/lib/citas/", "src/pages/"],
+  "families": [
+    {
+      "name": "horario",
+      "paths": ["src/lib/horario.test.ts"],
+      "tests": ["src/lib/horario.test.ts"]
+    },
+    {
+      "name": "nombre",
+      "paths": ["src/lib/partir-nombre.test.ts"],
+      "tests": ["src/lib/partir-nombre.test.ts"]
+    },
+    {
+      "name": "resenas",
+      "paths": ["src/lib/resenas-agregado.test.ts"],
+      "tests": ["src/lib/resenas-agregado.test.ts"]
+    }
+  ]
+}
