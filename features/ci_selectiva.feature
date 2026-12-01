@@ -10,3 +10,8 @@ Característica: Validación selectiva del sitio del salón
     Cuando la selección indica la batería completa
     Entonces se comprueban sitio, ejemplos, mutación y dependencias
     Y el reportero reconcilia los fallos o recuperaciones de la rama principal
+
+  Escenario: Fallo y recuperación de la imagen de la API o de la publicación en Pages
+    Dado un push a main que ejecuta uno de los dos workflows de publicación
+    Cuando el workflow termina con fallo y una ejecución posterior tiene éxito
+    Entonces el observador abre y cierra la incidencia del workflow correspondiente

@@ -52,7 +52,7 @@ jobs:
           echo '8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8  actionlint.tar.gz' | sha256sum -c -
           tar -xzf actionlint.tar.gz actionlint
           cd "$GITHUB_WORKSPACE"
-          "$RUNNER_TEMP/actionlint" .github/workflows/harness-ci.yml .github/workflows/api-image.yml
+          "$RUNNER_TEMP/actionlint" .github/workflows/harness-ci.yml .github/workflows/api-image.yml .github/workflows/incidencias-publicacion.yml
       - name: Buscar secretos
         run: |
           cd "$RUNNER_TEMP"
