@@ -5,8 +5,10 @@ reports
 .stryker-tmp
 
 # Skills vendorizadas por autoskills (fuentes externas, ver skills-lock.json).
-# Son de terceros: no las gestiona Prettier, igual que node_modules.
+# Son de terceros: no las gestiona Prettier, igual que node_modules. La skill Impeccable de la plantilla
+# (docs/impeccable.md) vive también en .claude/skills/ y tampoco es nuestra.
 .agents/
+.claude/skills/
 
 # Caché de la memoria organizacional (se regenera con scripts/sync-memoria.*).
 .memoria-cache/
@@ -57,9 +59,12 @@ CLAUDE.md
 GEMINI.md
 docs/configuration.md
 docs/gherkin.md
+docs/impeccable.md
 docs/instrucciones-de-usuario.md
+docs/mcp-first.md
 docs/modelos.md
 docs/mutation-testing.md
+docs/riesgo.md
 docs/tdd.md
 docs/tooling.md
 docs/verification.md
