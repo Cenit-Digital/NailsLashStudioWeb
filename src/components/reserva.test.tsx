@@ -23,7 +23,8 @@ import { claveBurbuja, desplazarAlFinal, mensajeReserva } from './reserva-logica
  *  · @s21 (las cinco puertas del build) NO se re-testea aquí: lo cubren los tests build-based ya
  *    existentes del repo (p. ej. `src/pages/home-horneado.test.ts`); esta sesión no añade otro build.
  */
-const EYEBROW = 'Reserva rápida'
+// Antetítulo retirado el 03-12-2026 (#56, Impeccable kicker-above-heading).
+const ANTETITULO_RETIRADO = 'Reserva rápida'
 const TITULO = '¿Prefieres reservar por chat?'
 const PARRAFO =
   'Elige servicio, día y franja horaria con nuestro asistente y te confirmamos la hora exacta por WhatsApp.'
@@ -57,7 +58,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-describe('@s1 la columna izquierda hornea el eyebrow, el h2 con su id intacto y el párrafo del diseño', () => {
+describe('@s1 la columna izquierda hornea el h2 con su id intacto y el párrafo del diseño, sin antetítulo', () => {
   it('@s1 hay UNA <section aria-labelledby="reserva-titulo"> y UN <h2 id="reserva-titulo"> con el texto del diseño', () => {
     const horneado = renderToString(<Reserva />)
 
@@ -70,10 +71,11 @@ describe('@s1 la columna izquierda hornea el eyebrow, el h2 con su id intacto y 
     )
   })
 
-  it('@s1 sobre el h2 va el eyebrow «Reserva rápida» y bajo él el párrafo VERBATIM del prototipo', () => {
+  it('@s1 sobre el h2 ya no va el antetítulo «Reserva rápida» y bajo él sigue el párrafo VERBATIM del prototipo', () => {
     const horneado = renderToString(<Reserva />)
 
-    expect(horneado).toContain(`>${EYEBROW}<`)
+    expect(horneado).not.toContain(ANTETITULO_RETIRADO)
+    expect(horneado).not.toContain('demo-eyebrow')
     expect(horneado).toContain(PARRAFO)
   })
 

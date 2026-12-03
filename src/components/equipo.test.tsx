@@ -86,13 +86,15 @@ describe('@s1 la sección se hornea navegable, con UNA <section>, siete <article
     expect((horneado.match(/<article/g) ?? []).length).toBe(7)
   })
 
-  it('@s1 hay UN <h2 id="equipo-titulo"> con el texto exacto, más el eyebrow y la intro del diseño', () => {
+  // ENMIENDA 03-12-2026 (#56, Impeccable kicker-above-heading): sin el antetítulo «Equipo» sobre el h2.
+  it('@s1 hay UN <h2 id="equipo-titulo"> con el texto exacto y la intro del diseño, sin antetítulo encima', () => {
     const horneado = renderToString(<Equipo />)
 
     expect(horneado).toMatch(
       /<h2[^>]*id="equipo-titulo"[^>]*>Nuestro equipo de profesionales<\/h2>/,
     )
-    expect(horneado).toContain('>Equipo<')
+    expect(horneado).not.toContain('>Equipo<')
+    expect(horneado).not.toContain('demo-eyebrow')
     expect(horneado).toContain(
       'Elige a tu especialista, mira sus reseñas y reserva tu día y hora en segundos.',
     )

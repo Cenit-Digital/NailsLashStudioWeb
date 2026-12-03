@@ -16,7 +16,6 @@ export function Faq() {
   return (
     <section className={`demo-seccion demo-seccion--alt ${estilos.faq}`} aria-labelledby={ID_FAQ}>
       <div className={estilos.contenedor}>
-        <p className={`demo-eyebrow ${estilos.centro}`}>FAQ</p>
         <h2 id={ID_FAQ} className={`demo-titulo ${estilos.centro}`}>
           Preguntas frecuentes
         </h2>

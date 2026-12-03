@@ -140,8 +140,10 @@
   }
 }
 
+// 11 px (0.6875rem, el tamaño más pequeño de la escala del repo): el suelo de Impeccable 4.10.0 para
+// el texto funcional (undersized-ui-text, #56). A 10 px era ilegible en pantallas densas.
 .diaDow {
-  font-size: 0.625rem;
+  font-size: 0.6875rem;
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }

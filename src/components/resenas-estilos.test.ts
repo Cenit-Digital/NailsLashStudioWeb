@@ -73,6 +73,10 @@ function porDistancia(ambito: string, distancia: number): string {
   )
 }
 
+/** La regla que oculta el texto de las láminas que no son la central (#56), entera. */
+const REGLA_TEXTO_LATERAL =
+  /\.tarjeta:not\(\[data-distancia='0'\]\)\s+\.lamina\s*>\s*\*\s*\{\s*visibility\s*:\s*hidden;\s*\}/
+
 /** El valor NUMÉRICO de una custom property (`--giro: -30deg` → -30). */
 function magnitud(cuerpo: string, propiedad: string): number {
   const encontrado = new RegExp(`--${propiedad}\\s*:\\s*(-?[\\d.]+)`).exec(cuerpo)
@@ -241,6 +245,35 @@ describe('@s9 la DIFERENCIA contratada: tarjeta de texto con proporción propia 
     expect(scss()).not.toMatch(/color\s*:\s*var\(--accent\)/)
   })
 
+  // ENMIENDA 03-12-2026 (#56, Impeccable 4.10.0): el carrusel gira cada 2 s, así que la foto del
+  // detector puede caer en cualquier instante. Estas cuatro reglas valen en TODOS los instantes.
+  it('@s9 solo la CENTRAL muestra texto: el de las laterales va con visibility: hidden (low-contrast)', () => {
+    expect(scss()).toMatch(REGLA_TEXTO_LATERAL)
+    // La central (distancia 0) no se oculta: sus bloques no tocan visibility en ningún tamaño.
+    expect(porDistancia(reglaBase('tarjeta'), 0)).not.toMatch(/visibility/)
+    expect(porDistancia(mediaMovil(), 0)).not.toMatch(/visibility/)
+  })
+
+  it('@s9 la opacidad de la lámina cambia de golpe: ninguna transición de opacity (low-contrast)', () => {
+    expect(reglaBase('lamina')).not.toMatch(/transition\s*:/)
+    expect(scss()).not.toMatch(/transition\s*:[^;]*opacity/)
+  })
+
+  it('@s9 la lámina es la ÚNICA capa de tarjeta: la tarjeta no lleva ni radio ni sombra (nested-cards)', () => {
+    expect(reglaBase('tarjeta')).not.toMatch(/box-shadow\s*:/)
+    expect(reglaBase('tarjeta')).not.toMatch(/border-radius\s*:/)
+    expect(reglaBase('lamina')).toMatch(/box-shadow\s*:/)
+    expect(reglaBase('lamina')).toMatch(/border-radius\s*:\s*20px/)
+  })
+
+  it('@s9 la lámina mide lo mismo que su tarjeta (border-box) y en móvil las vecinas no pasan del 30 % (body-text-viewport-edge)', () => {
+    expect(reglaBase('lamina')).toMatch(/box-sizing\s*:\s*border-box/)
+    // A 390 px, con 18 % / 26 % / 30 % todas las láminas caben entre 14 y 376 px (medido en Chromium).
+    expect(magnitud(porDistancia(mediaMovil(), 1), 'x')).toBe(18)
+    expect(magnitud(porDistancia(mediaMovil(), 2), 'x')).toBe(26)
+    expect(magnitud(porDistancia(mediaMovil(), 3), 'x')).toBe(30)
+  })
+
   it('@s9 la línea del agregado y la leyenda son texto secundario --muted sobre el fondo (par auditado)', () => {
     expect(reglaBase('agregado')).toMatch(/color\s*:\s*var\(--muted\)/)
     expect(reglaBase('leyenda')).toMatch(/color\s*:\s*var\(--muted\)/)
@@ -358,7 +391,11 @@ describe('@s9 (@s24 de galería) los mandos son círculos de cristal SOBRE el ma
     expect(scss()).toMatch(/\.flechaSiguiente\s*\{[^}]*right\s*:/)
     expect(scss()).toMatch(/\.rotacion\s*\{[^}]*top\s*:/)
     expect(scss()).not.toMatch(/display\s*:\s*none/)
-    expect(scss()).not.toMatch(/(?<![a-z-])visibility\s*:\s*hidden/)
+    // ENMIENDA 03-12-2026 (#56): el ÚNICO `visibility: hidden` de la hoja es el del texto de las
+    // láminas laterales (lo fija su propia prueba); fuera de esa regla, ninguno.
+    const sinTextoLateral = scss().replace(REGLA_TEXTO_LATERAL, '')
+    expect(sinTextoLateral).not.toBe(scss())
+    expect(sinTextoLateral).not.toMatch(/(?<![a-z-])visibility\s*:\s*hidden/)
     for (const mando of MANDOS) {
       expect(reglaDelMando(mando), `.${mando}`).not.toMatch(/[^-]opacity\s*:/)
     }

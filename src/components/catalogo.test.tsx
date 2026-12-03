@@ -19,9 +19,21 @@ import { Catalogo } from './Catalogo'
 
 /** Los tres pares categoría → título → alt de la tabla de @s1, escritos A MANO. */
 const FOTOS_CATALOGO: readonly [string, string, string][] = [
-  ['unas', 'Manos y pies de Revista', 'Manos con manicura en tono nude y anillos dorados'],
-  ['facial', 'Tu piel, radiante', 'Primer plano de pestañas largas sobre un párpado cerrado'],
-  ['depilacion', 'Piel suave y cuidada', 'Mano extendiendo crema sobre una pierna de piel suave'],
+  [
+    'unas',
+    'Servicio de Uñas: manos y pies de Revista',
+    'Manos con manicura en tono nude y anillos dorados',
+  ],
+  [
+    'facial',
+    'Servicio Facial: tu piel, radiante',
+    'Primer plano de pestañas largas sobre un párpado cerrado',
+  ],
+  [
+    'depilacion',
+    'Servicio de Depilación: piel suave y cuidada',
+    'Mano extendiendo crema sobre una pierna de piel suave',
+  ],
 ]
 
 const LEYENDA_PRECIOS_A_MANO =
@@ -118,10 +130,10 @@ describe('@s3 cada src sale del fichero local de su categoría y ninguno apunta 
     }
   })
 
-  it('@s3 el horneado del catálogo (ancla: "Manos y pies de Revista") no contiene "http://" ni "https://"', () => {
+  it('@s3 el horneado del catálogo (ancla: "Servicio de Uñas: manos y pies de Revista") no contiene "http://" ni "https://"', () => {
     const html = horneado()
 
-    expect(html).toContain('Manos y pies de Revista')
+    expect(html).toContain('Servicio de Uñas: manos y pies de Revista')
     expect(html).not.toContain('http://')
     expect(html).not.toContain('https://')
   })
@@ -254,13 +266,13 @@ describe('@s7 las tres fotos y las dos leyendas viajan HORNEADAS (SSR) y en el o
   it('@s7 título < CTA < alt de cada categoría, en orden, y al pie la leyenda de precios < la de fotos', () => {
     const html = horneado()
     const hitos = [
-      'Manos y pies de Revista',
+      'Servicio de Uñas: manos y pies de Revista',
       'Reservar Uñas',
       'Manos con manicura en tono nude y anillos dorados',
-      'Tu piel, radiante',
+      'Servicio Facial: tu piel, radiante',
       'Reservar Facial',
       'Primer plano de pestañas largas sobre un párpado cerrado',
-      'Piel suave y cuidada',
+      'Servicio de Depilación: piel suave y cuidada',
       'Reservar Depilación',
       'Mano extendiendo crema sobre una pierna de piel suave',
       LEYENDA_PRECIOS_A_MANO,
@@ -365,18 +377,22 @@ describe('@s10 la sección navegable, su h2 oculto y los tres h3 siguen intactos
     expect(html.match(/<h2[\s>]/g) ?? []).toHaveLength(1)
     expect(html.match(/<h3[\s>]/g) ?? []).toHaveLength(3)
     expect(titulos).toEqual([
-      'Manos y pies de Revista',
-      'Tu piel, radiante',
-      'Piel suave y cuidada',
+      'Servicio de Uñas: manos y pies de Revista',
+      'Servicio Facial: tu piel, radiante',
+      'Servicio de Depilación: piel suave y cuidada',
     ])
   })
 
-  it('@s10 los tres rótulos de categoría son, en orden, "Servicio de Uñas", "Servicio Facial" y "Servicio de Depilación"', () => {
-    const rotulos = [
-      ...horneado().matchAll(/<p[^>]*\sclass="demo-eyebrow"[^>]*>([^<]*)<\/p>/g),
-    ].map((coincidencia) => coincidencia[1])
+  // ENMIENDA 03-12-2026 (#56, Impeccable kicker-above-heading): los rótulos de categoría dejan de ser
+  // un antetítulo suelto sobre el <h3> y abren el propio <h3> (lo fija la prueba de arriba).
+  it('@s10 los tres rótulos de categoría van DENTRO de su <h3>, en orden, y no queda ningún antetítulo suelto', () => {
+    const html = horneado()
+    const rotulos = [...html.matchAll(/<h3[^>]*>([^<:]*):/g)].map((coincidencia) => coincidencia[1])
 
     expect(rotulos).toEqual(['Servicio de Uñas', 'Servicio Facial', 'Servicio de Depilación'])
+    // Ancla positiva arriba; aquí, la negativa: ni la clase retirada ni un <p> con el rótulo.
+    expect(html).not.toContain('demo-eyebrow')
+    expect(html).not.toMatch(/<p[^>]*>Servicio (?:de Uñas|Facial|de Depilación)<\/p>/)
   })
 })
 
@@ -523,7 +539,7 @@ describe('@s13 los alt describen lo que se ve y no fingen: ni «foto de», ni tr
   })
 
   it('@s13 el alt de Depilación no contiene "cera" ni la raíz "depil"', () => {
-    const bloque = bloqueDeCategoria(horneado(), 'Piel suave y cuidada')
+    const bloque = bloqueDeCategoria(horneado(), 'Servicio de Depilación: piel suave y cuidada')
     const imagenes = etiquetasImg(bloque)
 
     // Ancla positiva: el bloque de Depilación existe y su única foto trae un alt no vacío (el literal

@@ -27,6 +27,20 @@ body {
   color: var(--on-accent);
 }
 
+// Cortes de línea (Impeccable 4.10.0, #56): los titulares de sección y de tarjeta reparten sus
+// líneas (`balance`, sin una palabra sola debajo: unbalanced-heading) y el texto corrido evita la
+// última línea de una sola palabra (`pretty`: straggler). El h1 del hero no entra: su tamaño y su
+// corte los fija F-07.
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+blockquote {
+  text-wrap: pretty;
+}
+
 // ── Primitivas de maquetación (clases globales, se usan como strings en className) ──────────────
 
 .demo-seccion {
@@ -55,7 +69,8 @@ body {
   }
 }
 
-// Cabecera de bloque: eyebrow + título + intro
+// Cabecera de bloque: título + intro. Sin antetítulo (.demo-eyebrow) desde el 03-12-2026: Impeccable
+// 4.10.0 lo marca como kicker-above-heading y Pablo decidió quitarlo (#56).
 .demo-encabezado {
   max-width: 620px;
   margin-bottom: 2.375rem; // 38px
@@ -64,15 +79,6 @@ body {
 .demo-encabezado--centro {
   margin-inline: auto;
   text-align: center;
-}
-
-.demo-eyebrow {
-  margin: 0 0 0.875rem;
-  text-transform: uppercase;
-  letter-spacing: 0.28em;
-  font-size: 0.75rem; // 12px
-  font-weight: 600;
-  color: var(--accent-dark); // AA: el prototipo usaba --accent (falla 4,5:1)
 }
 
 .demo-titulo {

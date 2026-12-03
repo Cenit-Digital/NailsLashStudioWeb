@@ -184,7 +184,9 @@
     text-transform: uppercase;
     letter-spacing: 0.14em;
     font-size: 0.6875rem;
-    color: rgba(255, 255, 255, 0.55);
+    // El 70 % del blanco, como el párrafo de la marca: 4,6:1 sobre --ink (con el 55 % era 3,4:1 y
+    // Impeccable 4.10.0 lo marcaba como low-contrast, #56).
+    color: rgba(255, 255, 255, 0.7);
     margin-bottom: 0.5rem;
   }
 
@@ -205,6 +207,6 @@
   margin: 2.5rem auto 0;
   padding-top: 1.5rem;
   border-top: 1px solid rgba(255, 255, 255, 0.16);
-  color: rgba(255, 255, 255, 0.55);
+  color: rgba(255, 255, 255, 0.7); // 4,6:1 sobre --ink, como los títulos de columna (#56)
   font-size: 0.8125rem;
 }

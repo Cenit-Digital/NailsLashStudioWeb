@@ -318,7 +318,6 @@ export function Galeria() {
     <div ref={raiz} className={`demo-seccion ${estilos.galeria}`}>
       <div className="demo-contenedor">
         <div className="demo-encabezado">
-          <p className="demo-eyebrow">Galería</p>
           <h2 id={ID_TITULO} className="demo-titulo">
             Nuestros trabajos
           </h2>

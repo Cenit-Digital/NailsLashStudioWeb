@@ -35,7 +35,6 @@ export function Catalogo() {
         {CATALOGO_DEMO.map((categoria) => (
           <div key={categoria.clave} className={estilos.categoria}>
             <div className={estilos.categoriaCabecera}>
-              <p className="demo-eyebrow">{categoria.eyebrow}</p>
               <h3 className={estilos.categoriaTitulo}>{categoria.titulo}</h3>
               <p className="demo-intro">{categoria.intro}</p>
             </div>
