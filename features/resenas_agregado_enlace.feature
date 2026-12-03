@@ -250,6 +250,13 @@ Feature: La sección de reseñas: el agregado real de Treatwell en una línea di
     And el SCSS obedece las MISMAS reglas 3D del contrato de galería, aseveradas con el MISMO patrón de bytes (@s13, @s14, @s15): perspectiva como propiedad, sin "transform-style: preserve-3d", UNA sola transform con sus fallbacks, "transition: none" y "pointer-events: none" en la tarjeta oculta, "touch-action: pan-y" en su marco, 640px como único breakpoint, y ni un "url(https://" ni cambio alguno de "@font-face"
     And la tarjeta CENTRAL es SIEMPRE legible: a distancia 0 su opacidad efectiva es 1 — ninguna regla la reduce — y su texto usa SOLO tokens cuyo par figura en la tabla de la puerta de contraste con ratio AA
     And las laterales se APAGAN como las fotos de la galería: la opacidad decrece al crecer la distancia y la oculta va a 0, aplicada al HIJO envoltorio y nunca a la tarjeta (regla de @s13: opacity es grouping property y aplanaría el 3D)
+    And [ENMIENDA 03-12-2026, #56] la opacidad de la lámina cambia de golpe (sin transición) y el texto de las laterales no se ve ("visibility: hidden"): solo la CENTRAL muestra su texto, siempre a opacidad 1
+    And [ENMIENDA 03-12-2026, #56] la lámina es la ÚNICA capa de tarjeta (radio, fondo, borde y sombra; la tarjeta no lleva ni radio ni sombra), mide lo mismo que su tarjeta ("box-sizing: border-box") y en móvil las laterales asoman por detrás de la central sin salirse de la pantalla a 390 px
+    # Enmienda de #56 (Impeccable 4.10.0, decisión de Pablo del 03-12-2026): el detector marcaba como
+    # low-contrast el texto de una lateral a medio fundido (4,1:1), como nested-cards la tarjeta con
+    # sombra que envolvía la lámina, y como body-text-viewport-edge las laterales del móvil, que se
+    # salían hasta 169 px por la derecha. El carrusel gira cada 2 s: el arreglo vale en cualquier
+    # instante, no solo en la foto que tomó el detector.
     # La proporción apaisada es (P) del brief §5: una reseña es un párrafo, no una foto 4:3 — la
     # misma silueta de domo ∩ con una tarjeta distinta. «Legible AA» NO es decorativo: la puerta de
     # contraste solo lee `_tokens.scss` y solo evalúa sus pares ESCRITOS A MANO — si la tarjeta
