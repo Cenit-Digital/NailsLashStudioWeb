@@ -94,8 +94,9 @@
   align-self: flex-start;
   background: var(--surface);
   color: var(--text);
+  // Sin sombra: la burbuja no es una tarjeta dentro de la tarjeta del chat (Impeccable 4.10.0,
+  // nested-cards, #56). La separa del hilo (--bg) su fondo blanco (--surface).
   border-radius: 4px 14px 14px 14px;
-  box-shadow: 0 2px 6px color-mix(in srgb, var(--accent) 8%, transparent);
 }
 
 .burbujaUsuario {
