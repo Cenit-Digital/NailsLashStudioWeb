@@ -74,7 +74,6 @@ const SERVICIOS_DE_PRUEBA = [{ nombre: 'Servicio de prueba', precio: '10 €' }]
 
 const completaSalvoFoto = {
   clave: 'prueba-sin-foto',
-  eyebrow: 'Servicio de prueba',
   textoBoton: 'Reservar prueba',
   titulo: 'Categoría sin foto',
   intro: 'Categoría de prueba a la que solo le falta la foto.',
@@ -84,7 +83,6 @@ const completaSalvoFoto = {
 
 const completaSalvoAlt = {
   clave: 'prueba-sin-alt',
-  eyebrow: 'Servicio de prueba',
   textoBoton: 'Reservar prueba',
   titulo: 'Categoría sin alt',
   intro: 'Categoría de prueba a la que solo le falta el texto alternativo.',
@@ -102,7 +100,7 @@ describe('@s16 una categoría sin foto o sin alt NO compila: los dos campos son 
   it('@s16 cada categoría de prueba está COMPLETA salvo por UN campo: su ausencia es lo único que el tipo puede rechazar', () => {
     // Si a una le faltara otro campo más, la directiva quedaría satisfecha por ESE error y la prueba
     // de tipos dejaría de vigilar `foto`/`alt`. Esta aserción fija la forma exacta de cada una.
-    const comunes = ['clave', 'eyebrow', 'textoBoton', 'titulo', 'intro', 'servicios']
+    const comunes = ['clave', 'textoBoton', 'titulo', 'intro', 'servicios']
 
     expect(Object.keys(categoriaSinFoto).sort()).toEqual([...comunes, 'alt'].sort())
     expect(Object.keys(categoriaSinAlt).sort()).toEqual([...comunes, 'foto'].sort())

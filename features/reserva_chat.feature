@@ -249,12 +249,14 @@ Feature: Reserva rápida — la columna izquierda vuelve al diseño (texto + Wha
   # ---------------------------------------------------------------------------
 
   @s1
-  Scenario: La columna izquierda hornea el eyebrow, el h2 con su id intacto y el párrafo del diseño
+  Scenario: La columna izquierda hornea el h2 con su id intacto y el párrafo del diseño, sin antetítulo
     Given la sección de reserva renderizada por SSR, sin ejecutar JavaScript
     When se leen los textos de su columna izquierda en el HTML horneado
     Then existe EXACTAMENTE UNA "<section>" con aria-labelledby="reserva-titulo"
     And existe EXACTAMENTE UN "<h2>" con id="reserva-titulo" y su texto es exactamente "¿Prefieres reservar por chat?"
-    And sobre ese h2 se muestra el eyebrow con el texto exactamente "Reserva rápida"
+    And sobre ese h2 NO se muestra ningún antetítulo (el eyebrow "Reserva rápida" se retiró)
+    # ENMIENDA 03-12-2026 (#56, Impeccable 4.10.0 kicker-above-heading, decisión de Pablo): «Reserva
+    # rápida» no añadía nada al h2 «¿Prefieres reservar por chat?» ni a su párrafo, y se quita.
     And bajo ese h2 se muestra un párrafo con el texto exactamente "Elige servicio, día y franja horaria con nuestro asistente y te confirmamos la hora exacta por WhatsApp."
     And la sección NO aporta ningún "<h1>": la home sigue teniendo exactamente uno (el del hero)
     And NO aparece el copy anterior "Pide tu cita en un momento" ni "Elige servicio, día y franja, y te llevamos a WhatsApp con el mensaje listo."

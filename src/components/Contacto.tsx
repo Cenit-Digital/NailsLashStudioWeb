@@ -26,7 +26,6 @@ export function Contacto() {
     <section className={`demo-seccion ${estilos.contacto}`} aria-labelledby={ID_CONTACTO}>
       <div className={`demo-contenedor ${estilos.rejilla}`}>
         <div className={estilos.info}>
-          <p className="demo-eyebrow">Visítanos</p>
           <h2 id={ID_CONTACTO} className="demo-titulo">
             Horario y ubicación
           </h2>

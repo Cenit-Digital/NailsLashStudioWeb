@@ -15,7 +15,6 @@ export function Ofertas() {
     >
       <div className="demo-contenedor">
         <div className="demo-encabezado">
-          <p className="demo-eyebrow">Ofertas</p>
           <h2 id={ID_OFERTAS} className="demo-titulo">
             Promociones del mes
           </h2>

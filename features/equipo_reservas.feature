@@ -147,7 +147,9 @@ Feature: Sección de equipo con reserva por profesional — 7 tarjetas con rol y
     Then existe exactamente UNA "<section>" con aria-labelledby="equipo-titulo"
     And las SIETE tarjetas de profesional NO son "<section>": son "<article>" (o "<li>"), de modo que la sección de equipo añade EXACTAMENTE UNA "<section>" al documento y ni una más
     And existe exactamente UN "<h2>" con id="equipo-titulo" cuyo texto es exactamente "Nuestro equipo de profesionales"
-    And sobre ese h2 se muestra el eyebrow con el texto exactamente "Equipo"
+    And sobre ese h2 NO se muestra ningún antetítulo (el eyebrow "Equipo" se retiró)
+    # ENMIENDA 03-12-2026 (#56, Impeccable 4.10.0 kicker-above-heading, decisión de Pablo): el
+    # antetítulo «Equipo» repetía lo que ya dice el h2 «Nuestro equipo de profesionales» y se quita.
     And bajo ese h2 se muestra la intro con el texto exactamente "Elige a tu especialista, mira sus reseñas y reserva tu día y hora en segundos."
     # Puerta 1 (cascarón): todo `aria-labelledby` debe resolver a un heading REAL presente en la
     # página. Los tres literales son los del diseño (Opcion-1-Rosa.dc.html L165-167) y se escriben A

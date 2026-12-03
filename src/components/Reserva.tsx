@@ -7,8 +7,9 @@ import estilos from './reserva.module.scss'
  * La sección de reserva (capa visual del DEMO, interactiva). Sección navegable `#reserva-titulo`.
  * Contrato: features/reserva_chat.feature.
  *
- * La columna izquierda es el copy VERBATIM del diseño (Opción-1-Rosa L248-256): eyebrow + h2 +
- * párrafo + dos enlaces (WhatsApp / llamar), ambos derivados de la fuente única F-02. NO lleva
+ * La columna izquierda es el copy VERBATIM del diseño (Opción-1-Rosa L248-256): h2 + párrafo + dos
+ * enlaces (WhatsApp / llamar), ambos derivados de la fuente única F-02; sin el antetítulo «Reserva
+ * rápida» desde el 03-12-2026 (#56). NO lleva
  * calendario: ese widget vive en las tarjetas de `#equipo` (`features/equipo_reservas.feature`).
  * La columna derecha es el chat guiado de cuatro pasos (tres con «Un sábado»), extraído a `ChatNailbot.tsx` para COMPARTIRLO con
  * el robot flotante (estado local, NO envía nada a ningún sitio: eso sigue siendo F-13).
@@ -23,7 +24,6 @@ export function Reserva() {
     >
       <div className={`demo-contenedor ${estilos.rejilla}`}>
         <div>
-          <p className="demo-eyebrow">Reserva rápida</p>
           <h2 id={ID_RESERVA} className="demo-titulo">
             ¿Prefieres reservar por chat?
           </h2>

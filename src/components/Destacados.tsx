@@ -12,7 +12,6 @@ export function Destacados() {
     <section className={`demo-seccion ${estilos.destacados}`} aria-labelledby={ID_DESTACADOS}>
       <div className="demo-contenedor">
         <div className="demo-encabezado">
-          <p className="demo-eyebrow">Destacados</p>
           <h2 id={ID_DESTACADOS} className="demo-titulo">
             Servicios estrella
           </h2>

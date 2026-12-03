@@ -222,7 +222,6 @@ export function Equipo() {
     >
       <div className="demo-contenedor">
         <div className="demo-encabezado demo-encabezado--centro">
-          <p className="demo-eyebrow">Equipo</p>
           <h2 id={ID_EQUIPO} className="demo-titulo">
             Nuestro equipo de profesionales
           </h2>

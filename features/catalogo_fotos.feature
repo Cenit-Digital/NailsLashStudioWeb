@@ -43,7 +43,7 @@
 #   · `src/components/Catalogo.tsx` — HOY: `<div className={estilos.foto} aria-hidden="true" />` tras
 #     la carta de cada categoría; un solo `<p>` con `LEYENDA_PRECIOS`; tres `className` en template
 #     literal (`demo-seccion …`, `demo-card …`, `demo-btn demo-btn--solido …`). HOY NO TIENE NI UN TEST.
-#   · `src/lib/demo/catalogo-demo.ts` — `CategoriaDemo` (clave, eyebrow, textoBoton, titulo, intro,
+#   · `src/lib/demo/catalogo-demo.ts` — `CategoriaDemo` (clave, eyebrow [retirado el 03-12-2026, #56], textoBoton, titulo, intro,
 #     servicios) y `LEYENDA_PRECIOS` = «Precios de muestra · IVA incluido · pendientes de confirmar con
 #     el salón». Orden de las categorías: `unas`, `facial`, `depilacion`.
 #   · `src/components/catalogo.module.scss` §`.foto` — HOY: `aspect-ratio: 4 / 5; border-radius: 22px;
@@ -135,10 +135,10 @@ Feature: catalogo_fotos — cada categoría del catálogo enseña en su hueco ro
     And el atributo alt de esa "<img" es exactamente "<alt>"
 
     Examples:
-      | clave      | titulo                  | alt                                                      |
-      | unas       | Manos y pies de Revista | Manos con manicura en tono nude y anillos dorados        |
-      | facial     | Tu piel, radiante       | Primer plano de pestañas largas sobre un párpado cerrado |
-      | depilacion | Piel suave y cuidada    | Mano extendiendo crema sobre una pierna de piel suave    |
+      | clave      | titulo                                       | alt                                                      |
+      | unas       | Servicio de Uñas: manos y pies de Revista    | Manos con manicura en tono nude y anillos dorados        |
+      | facial     | Servicio Facial: tu piel, radiante           | Primer plano de pestañas largas sobre un párpado cerrado |
+      | depilacion | Servicio de Depilación: piel suave y cuidada | Mano extendiendo crema sobre una pierna de piel suave    |
 
     # CF-1. Los tres `alt` son los de la tabla de la spec, LITERALES y A MANO en el test (sin comillas
     # «» y sin punto final). «Exactamente una» mata al mutante que pinta la foto dos veces, en la
@@ -162,7 +162,7 @@ Feature: catalogo_fotos — cada categoría del catálogo enseña en su hueco ro
     Then hay exactamente tres src
     And el primero contiene "servicio-unas-manicura-nude", el segundo "servicio-facial-pestanas" y el tercero "servicio-depilacion-piel-suave", y los tres terminan en ".jpg"
     And ninguno empieza por "http://", "https://", "//" ni "data:"
-    And el HTML horneado del catálogo, ANCLA POSITIVA incluida (contiene "Manos y pies de Revista"), no contiene "http://" ni "https://" en ninguna parte
+    And el HTML horneado del catálogo, ANCLA POSITIVA incluida (contiene "Servicio de Uñas: manos y pies de Revista"), no contiene "http://" ni "https://" en ninguna parte
     # CF-C4 y F-05 `cero_terceros`. Los nombres de fichero se escriben A MANO. En el test, Vite resuelve el
     # `import` a una ruta local que contiene el nombre del fichero (mismo patrón que `equipo.test.tsx`
     # @s31); en `dist/` la ruta es `/NailsLashStudioWeb/assets/<nombre>-<huella>.jpg` (@s22). «data:»
@@ -198,7 +198,7 @@ Feature: catalogo_fotos — cada categoría del catálogo enseña en su hueco ro
     Given el catálogo de servicios renderizado en el DOM
     When se consulta el árbol de accesibilidad del catálogo
     Then hay EXACTAMENTE TRES elementos con rol "img" y sus nombres accesibles son, en orden, "Manos con manicura en tono nude y anillos dorados", "Primer plano de pestañas largas sobre un párpado cerrado" y "Mano extendiendo crema sobre una pierna de piel suave"
-    And los tres encabezados de nivel 3 tienen como nombre accesible exactamente "Manos y pies de Revista", "Tu piel, radiante" y "Piel suave y cuidada": la foto no les añade su alt ni ningún otro texto
+    And los tres encabezados de nivel 3 tienen como nombre accesible exactamente "Servicio de Uñas: manos y pies de Revista", "Servicio Facial: tu piel, radiante" y "Servicio de Depilación: piel suave y cuidada": la foto no les añade su alt ni ningún otro texto
     And ninguna "<img" es descendiente de un "<h3>" ni de un enlace, así que los nombres de los enlaces "Reservar …" tampoco cambian
     And existe una región cuyo nombre accesible es exactamente "Servicios"
     # CF-1: la foto es CONTENIDO (Pablo la quiere «claramente relacionada» con el servicio), por eso deja de
@@ -209,9 +209,9 @@ Feature: catalogo_fotos — cada categoría del catálogo enseña en su hueco ro
   Scenario: Las tres fotos y las dos leyendas viajan HORNEADAS (SSR) y en el orden de lectura
     Given el catálogo de servicios renderizado a HTML por SSR, sin ejecutar JavaScript ni hidratar
     When se localizan en el HTML horneado las posiciones de los títulos, de los enlaces "Reservar …", de los alt de las fotos y de las dos leyendas
-    Then el horneado contiene "Servicios", "Manos y pies de Revista", "Tu piel, radiante" y "Piel suave y cuidada" (ANCLA POSITIVA: la extracción no devolvió la cadena vacía)
+    Then el horneado contiene "Servicios", "Servicio de Uñas: manos y pies de Revista", "Servicio Facial: tu piel, radiante" y "Servicio de Depilación: piel suave y cuidada" (ANCLA POSITIVA: la extracción no devolvió la cadena vacía)
     And los alt de las "<img", en orden de aparición, son exactamente los tres de la tabla de @s1, en el orden unas, facial, depilacion
-    And las posiciones van estrictamente en este orden: "Manos y pies de Revista" < "Reservar Uñas" < alt de Uñas < "Tu piel, radiante" < "Reservar Facial" < alt de Facial < "Piel suave y cuidada" < "Reservar Depilación" < alt de Depilación < leyenda de precios < leyenda de fotos
+    And las posiciones van estrictamente en este orden: "Servicio de Uñas: manos y pies de Revista" < "Reservar Uñas" < alt de Uñas < "Servicio Facial: tu piel, radiante" < "Reservar Facial" < alt de Facial < "Servicio de Depilación: piel suave y cuidada" < "Reservar Depilación" < alt de Depilación < leyenda de precios < leyenda de fotos
     # Caso límite 3 («sin JS → idéntico»): nada depende de la hidratación; la foto es un dato ESTÁTICO y
     # hornearla no miente nunca. El orden fija que cada foto va DESPUÉS de su carta (CF-C2) y que las dos
     # leyendas van al pie, tras la última categoría. Los bytes de `dist/` los mira @s22.
@@ -243,8 +243,12 @@ Feature: catalogo_fotos — cada categoría del catálogo enseña en su hueco ro
     When se inspecciona la estructura de la sección en el HTML horneado
     Then hay EXACTAMENTE UNA "<section" y declara aria-labelledby="servicios-titulo"
     And el ÚNICO atributo id del catálogo es id="servicios-titulo", y lo lleva un "<h2>" cuyo texto es exactamente "Servicios"
-    And hay 0 "<h1>", 1 "<h2>" y EXACTAMENTE 3 "<h3>", cuyos textos son, en orden, "Manos y pies de Revista", "Tu piel, radiante" y "Piel suave y cuidada"
-    And los tres rótulos de categoría siguen siendo, en orden, "Servicio de Uñas", "Servicio Facial" y "Servicio de Depilación"
+    And hay 0 "<h1>", 1 "<h2>" y EXACTAMENTE 3 "<h3>", cuyos textos son, en orden, "Servicio de Uñas: manos y pies de Revista", "Servicio Facial: tu piel, radiante" y "Servicio de Depilación: piel suave y cuidada"
+    And los tres rótulos de categoría siguen siendo, en orden, "Servicio de Uñas", "Servicio Facial" y "Servicio de Depilación", y cada uno abre el texto de su "<h3>" seguido de ":"
+    And no queda ningún antetítulo suelto (la clase "demo-eyebrow" ni un "<p>" con el rótulo) sobre los "<h3>"
+    # ENMIENDA 03-12-2026 (#56, Impeccable 4.10.0 kicker-above-heading, decisión de Pablo): el rótulo
+    # de cada categoría dejaba de verse como antetítulo y pasa a abrir su h3 («Servicio de Uñas: manos
+    # y pies de Revista»), sin textos nuevos; los h3 de @s1, @s3, @s6, @s7 y @s10 cambian con él.
     # El literal `servicios-titulo` se escribe A MANO en el test: mata el mutante que vacía `ID_SERVICIOS`.
     # «Único id» protege la puerta de anclas vivas de F-06 (las fotos no traen ids) y el destino del CTA
     # «Ver servicios» del hero; el `<h2>` sigue en el DOM, oculto solo a la vista (su clase del módulo no

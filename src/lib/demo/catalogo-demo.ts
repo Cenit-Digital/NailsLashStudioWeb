@@ -18,7 +18,6 @@ export interface ServicioDemo {
 
 export interface CategoriaDemo {
   readonly clave: string
-  readonly eyebrow: string
   readonly textoBoton: string
   readonly titulo: string
   readonly intro: string
@@ -30,9 +29,8 @@ export interface CategoriaDemo {
 export const CATALOGO_DEMO: readonly CategoriaDemo[] = [
   {
     clave: 'unas',
-    eyebrow: 'Servicio de Uñas',
     textoBoton: 'Reservar Uñas',
-    titulo: 'Manos y pies de Revista',
+    titulo: 'Servicio de Uñas: manos y pies de Revista',
     intro:
       'Manicura, pedicura, esculpido y nail art con producto premium y un acabado impecable que dura semanas.',
     servicios: [
@@ -48,9 +46,8 @@ export const CATALOGO_DEMO: readonly CategoriaDemo[] = [
   },
   {
     clave: 'facial',
-    eyebrow: 'Servicio Facial',
     textoBoton: 'Reservar Facial',
-    titulo: 'Tu piel, radiante',
+    titulo: 'Servicio Facial: tu piel, radiante',
     intro:
       'Tratamientos de limpieza, hidratación y luminosidad, más pestañas y cejas, adaptados a tu tipo de piel.',
     servicios: [
@@ -66,9 +63,8 @@ export const CATALOGO_DEMO: readonly CategoriaDemo[] = [
   },
   {
     clave: 'depilacion',
-    eyebrow: 'Servicio de Depilación',
     textoBoton: 'Reservar Depilación',
-    titulo: 'Piel suave y cuidada',
+    titulo: 'Servicio de Depilación: piel suave y cuidada',
     intro:
       'Depilación con cera tibia en un entorno higiénico y respetuoso, para una piel suave más tiempo.',
     servicios: [

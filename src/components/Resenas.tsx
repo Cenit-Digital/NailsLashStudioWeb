@@ -289,7 +289,6 @@ export function Resenas() {
     <div ref={raiz} className={`demo-seccion ${estilos.resenas}`}>
       <div className="demo-contenedor">
         <div className="demo-encabezado">
-          <p className="demo-eyebrow">Reseñas</p>
           <h2 id={ID_TITULO} className="demo-titulo">
             Lo que dicen nuestras clientas
           </h2>
