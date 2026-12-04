@@ -10,6 +10,11 @@ Contenido de la capa (dueño root:root, solo lectura para el usuario node, uid 1
   /app/servidor.mjs   el bundle ESM de la API (sin node_modules: esbuild lo empaqueta todo)
 La entrada debe traer SOLO ese fichero: cualquier otro (un .map, un .env) se rechaza.
 
+La capa también borra de la base el npm que trae node:22-bookworm-slim con un «whiteout» OCI
+(usr/local/lib/node_modules/.wh.npm). La API solo ejecuta `node /app/servidor.mjs` y la base no enlaza npm en el
+PATH, así que es peso muerto, y sus dependencias internas traen CVE que bloquean el escaneo (cross-spawn 7.0.6,
+CVE-2026-137199, CRITICAL, 04-12-2026).
+
 Uso: ensamblar-imagen.py --entrada <dir con servidor.mjs> --salida capa.tar
 Fecha 0 y orden fijo: la misma entrada da el mismo tar (y el mismo digest de capa).
 """
@@ -21,6 +26,8 @@ import sys
 import tarfile
 
 APP = "app"
+# Rutas de la base que esta capa borra con un whiteout OCI (.wh.<nombre> en el directorio padre).
+BORRAR_DE_LA_BASE = ("usr/local/lib/node_modules/npm",)
 
 
 def entrada(nombre: str, tipo: bytes, modo: int, tam: int = 0) -> tarfile.TarInfo:
@@ -49,7 +56,10 @@ def main() -> None:
     with tarfile.open(a.salida, "w", format=tarfile.PAX_FORMAT) as tf:
         tf.addfile(entrada(APP, tarfile.DIRTYPE, 0o755))
         tf.addfile(entrada(f"{APP}/servidor.mjs", tarfile.REGTYPE, 0o644, len(datos)), io.BytesIO(datos))
-    print(f"capa: /{APP}/servidor.mjs ({len(datos)} bytes)")
+        for ruta in BORRAR_DE_LA_BASE:
+            padre, nombre = os.path.split(ruta)
+            tf.addfile(entrada(f"{padre}/.wh.{nombre}", tarfile.REGTYPE, 0o644))
+    print(f"capa: /{APP}/servidor.mjs ({len(datos)} bytes); borra de la base: {', '.join(BORRAR_DE_LA_BASE)}")
 
 
 if __name__ == "__main__":

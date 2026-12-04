@@ -13,9 +13,20 @@ allowBuilds:
   # Binarios de PostgreSQL para el test de integración del bloqueo (@s23, solo desarrollo).
   '@embedded-postgres/linux-x64': true
 
+# vite-react-ssg 0.9.x (también la 0.9.3) importa 'react-router-dom/server.js', que
+# desapareció en react-router 7: el parche lo cambia por 'react-router-dom', que
+# reexporta StaticRouterProvider, createStaticHandler y createStaticRouter.
+# Quitarlo cuando vite-react-ssg soporte react-router 7.
+patchedDependencies:
+  vite-react-ssg@0.9.0: patches/vite-react-ssg@0.9.0.patch
+
 # react-helmet-async (vía vite-react-ssg) es compatible con React 19 pero aún no
 # lo declara en su rango de peers. Acotamos la excepción para no arrastrar avisos.
 peerDependencyRules:
   allowedVersions:
     'react-helmet-async>react': '19'
     'react-helmet-async>react-dom': '19'
+    # vite-react-ssg 0.9.x declara react-router-dom ^6, pero la rama 6 no tiene
+    # parche para GHSA-x8j4-g9rr-8j87 (ReDoS en matchPath). Solo usa la API
+    # pública que la 7 conserva (createBrowserRouter, RouterProvider, matchRoutes…).
+    'vite-react-ssg>react-router-dom': '7'
