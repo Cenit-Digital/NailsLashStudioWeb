@@ -89,7 +89,7 @@ jobs:
             echo '```'
             grep -rnE '#!?\[(allow|expect)\(' crates || echo "(ninguna)"
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Tests
         run: |
           set -o pipefail
@@ -105,7 +105,7 @@ jobs:
             echo "## Tests"
             echo "- cargo test --workspace: $(contar ../tests.log)"
             echo "- candado_pg con --ignored (PostgreSQL 17 real): $(contar ../candado.log)"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: H2 · el dominio no depende de Laravel ni de tokio
         run: |
           cargo tree -p dominio -e normal --locked | tee ../arbol-dominio.txt
@@ -115,7 +115,7 @@ jobs:
             echo '```'
             cat ../arbol-dominio.txt
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           # La primera línea es el propio dominio, con la ruta del checkout (que contiene «laravel-rust»).
           if tail -n +2 ../arbol-dominio.txt | grep -E '(laravel|tokio)[a-z_-]* v[0-9]'; then
             echo "::error::H2 FALLA: el dominio depende de Laravel o de tokio"
@@ -123,7 +123,7 @@ jobs:
           fi
       - name: Tamaño de target/ (dev, tras clippy y tests)
         run: |
-          echo "- target/ en dev tras clippy y tests: $(du -sh target | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+          echo "- target/ en dev tras clippy y tests: $(du -sh target | cut -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
 
   deriva:
     name: Deriva del catálogo exportado
@@ -199,13 +199,13 @@ jobs:
             if [ -n "$pico" ]; then echo "- Pico del cgroup del contenedor (memory.peak, todo el job): $((pico / 1024 / 1024)) MiB"; fi
             echo "- Umbral: RSS < 3 GiB y < 15 min → **${veredicto}**"
             echo "- Binario: $(du -h target/release/citas-api | cut -f1)"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: H4 · tamaño de target/
         run: |
           bytes=$(du -sb target | cut -f1)
           veredicto="PASA"
           if [ "$bytes" -ge $((6 * 1024 * 1024 * 1024)) ]; then veredicto="FALLA"; fi
-          echo "## H4 · target/ tras el build release: **$(du -sh target | cut -f1)** ($((bytes / 1024 / 1024)) MiB, umbral < 6 GiB: **${veredicto}**)" >> "$GITHUB_STEP_SUMMARY"
+          echo "## H4 · target/ tras el build release: **$(du -sh target | cut -f1)** ($((bytes / 1024 / 1024)) MiB, umbral < 6 GiB: **${veredicto}**)" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: H5 · cargo audit
         run: |
           set -o pipefail
@@ -215,7 +215,7 @@ jobs:
             echo '```'
             grep -E 'Scanning|Loaded|vulnerabilit|warning' ../audit.log || echo "sin vulnerabilidades ni avisos"
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: H5 · cargo deny check licenses
         run: |
           set -o pipefail
@@ -229,7 +229,7 @@ jobs:
             echo '```'
             grep -A2 '^\[\[licenses.exceptions\]\]' deny.toml | grep -E '^(crate|allow)'
             echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
 
   mutacion:
     name: Mutación del dominio (H6)
@@ -269,5 +269,5 @@ jobs:
             for f in missed timeout unviable; do
               if [ -s "mutants.out/$f.txt" ]; then echo "### $f"; echo '```'; cat "mutants.out/$f.txt"; echo '```'; fi
             done
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
           exit "$estado"
