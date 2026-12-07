@@ -52,8 +52,8 @@ fn cuerpo(cambios: Value) -> Value {
         "clave": CLAVE,
         "turnstile": "token",
     });
-    if let (Some(base), Some(cambios)) = (cuerpo.as_object_mut(), cambios.as_object()) {
-        base.extend(cambios.clone());
+    if let (Some(base), Value::Object(cambios)) = (cuerpo.as_object_mut(), cambios) {
+        base.extend(cambios);
     }
     cuerpo
 }
