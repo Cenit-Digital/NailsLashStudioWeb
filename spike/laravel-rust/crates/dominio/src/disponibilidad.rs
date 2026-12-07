@@ -105,8 +105,11 @@ fn franjas_de<'a>(dia: Date, consulta: &Consulta<'a>) -> &'a [Franja] {
         .map_or_else(|| consulta.horario_semanal.de(dia.weekday()), |e| e.franjas.as_slice())
 }
 
+/// Un periodo ocupado en milisegundos (inicio, fin); `None` si la fecha de Google no se pudo leer.
+type Periodo = (Option<i64>, Option<i64>);
+
 /// Un periodo ocupado ilegible ocupa (fallo cerrado): `None` nunca deja libre.
-fn libre(periodo: (Option<i64>, Option<i64>), inicio: i64, fin: i64) -> bool {
+fn libre(periodo: Periodo, inicio: i64, fin: i64) -> bool {
     periodo.1.is_some_and(|f| f <= inicio) || periodo.0.is_some_and(|i| i >= fin)
 }
 
@@ -124,7 +127,7 @@ fn huecos_del_dia(dia: Date, consulta: &Consulta<'_>) -> Vec<HuecoInterno> {
     let desfase = desfase_madrid(medianoche + 12 * 60 * MS_POR_MINUTO);
     let limite = consulta.ahora.as_millisecond() + ANTELACION_MINUTOS * MS_POR_MINUTO;
     let minutos = consulta.minutos;
-    let ocupados: Vec<(&str, Vec<(Option<i64>, Option<i64>)>)> = consulta
+    let ocupados: Vec<(&str, Vec<Periodo>)> = consulta
         .calendarios
         .iter()
         .map(|c| {
