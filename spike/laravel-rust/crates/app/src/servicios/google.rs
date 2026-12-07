@@ -4,6 +4,8 @@
 //! Toda respuesta inesperada es [`ErrorServicio`]: fallo cerrado, la API no reserva a ciegas. Cada llamada corta a los
 //! 10 s: sin plazo, un Google colgado retendría el bloqueo del día y la conexión de PostgreSQL.
 
+use std::fmt::Write as _;
+
 use async_trait::async_trait;
 use base64::Engine as _;
 use base64::engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD};
@@ -65,7 +67,8 @@ fn codificar_componente(texto: &str) -> String {
         if byte.is_ascii_alphanumeric() || b"-_.!~*'()".contains(&byte) {
             salida.push(char::from(byte));
         } else {
-            salida.push_str(&format!("%{byte:02X}"));
+            // Escribir en un String no falla.
+            let _ = write!(salida, "%{byte:02X}");
         }
         salida
     })

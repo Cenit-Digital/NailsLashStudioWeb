@@ -25,7 +25,6 @@ pub fn create() -> Application {
 }
 
 /// La configuración de los tests: el entorno `testing` y los dobles en el contenedor.
-#[must_use]
 pub fn configure() -> ApplicationBuilder {
     crate::configure()
         .for_testing(env!("CARGO_MANIFEST_DIR"))

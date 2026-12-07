@@ -38,7 +38,6 @@ fn rutas(route: &mut Router) {
 }
 
 /// La aplicación sin los servicios externos (`produccion` añade los reales; `testing`, los dobles).
-#[must_use]
 pub fn configure() -> ApplicationBuilder {
     Application::configure()
         .with_routing(|routing, _| {
@@ -67,7 +66,6 @@ pub fn configure() -> ApplicationBuilder {
 }
 
 /// La aplicación con los servicios reales de la configuración.
-#[must_use]
 pub fn produccion(config: Config) -> ApplicationBuilder {
     configure()
         .with_env("SERVER_PORT", config.puerto.to_string())
