@@ -1,0 +1,58 @@
+# Spike «Laravel Rust» (NailsLashStudioWeb): el backend de citas de `api/` reescrito con Laravel for Rust para medir el
+# framework en CI. NO se despliega. El dominio puro vive en `crates/dominio` (sin Laravel ni tokio) y la aplicación HTTP
+# en `crates/app` (el esqueleto `laravel/rust` v0.2.0, recortado a lo que usa este backend).
+[workspace]
+resolver = "3"
+members = ["crates/dominio", "crates/app"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "UNLICENSED"
+publish = false
+
+# Versiones fijadas con `=` (comprobadas en crates.io el 7-12-2026), las mismas que Atalaya y la Radio cuando coinciden.
+[workspace.dependencies]
+dominio = { path = "crates/dominio" }
+# El framework, en la versión publicada que se mide (H9). Sin las features por defecto (inertia y minijinja): este backend
+# es una API JSON sin vistas. Sin `database`: el candado usa tokio-postgres directo (ver crates/app/src/servicios/candado_pg.rs).
+laravel-rust = { version = "=0.2.0", default-features = false }
+# dominio: (de)serialización del catálogo incrustado y de las respuestas.
+serde = { version = "=1.0.229", features = ["derive"] }
+serde_json = "=1.0.157"
+thiserror = "=2.0.21"
+# dominio: fechas de pared en Europe/Madrid con la base de zonas incrustada (la misma crate y versión mayor que el
+# framework, que la reexporta como `laravel::time`).
+jiff = { version = "=1.1.0", default-features = false, features = ["std", "tzdb-bundle-always"] }
+# app: el runtime que ya trae el framework; solo lo que usa este backend (candado, dobles y esperas de los tests).
+tokio = { version = "=1.54.1", features = ["macros", "rt", "sync", "time"] }
+# app: los contratos `dyn` del contenedor de servicios (container.md, «Trait contracts»).
+async-trait = "=0.1.92"
+# app: la caché de la ocupación comparte un único cálculo en curso (`Shared`), como la promesa de cache.ts.
+futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
+# app: el candado del día (`pg_advisory_xact_lock`), como Atalaya y la Radio. Sin TLS: PostgreSQL interno del clúster.
+tokio-postgres = { version = "=0.7.18", default-features = false, features = ["runtime"] }
+# app: las métricas de `/metrics` (H7), la misma crate y versión que la Radio, sin protobuf.
+prometheus-client = { version = "=0.26.0", default-features = false }
+# app: registro estructurado (el framework ya lo usa).
+tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+# app: base64 del MIME de Gmail (la misma versión mayor que el framework).
+base64 = "=0.23.1"
+# app: la query de `/dias` y `/horas`, decodificada como `URLSearchParams` (`+` es espacio).
+form_urlencoded = "=1.2.3"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+# Sin avisos: la CI corre clippy con -D warnings. unwrap/expect solo en los tests (clippy.toml).
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false

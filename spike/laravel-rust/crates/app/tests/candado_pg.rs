@@ -1,0 +1,189 @@
+//! @s23 con un PostgreSQL REAL (port de `api/src/candado-pg.integracion.test.ts`). En la CI, el servicio `postgres`
+//! del job (fijado por digest) y `cargo test -- --ignored` con `DATABASE_URL`; sin esa variable no se ejecutan.
+
+use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
+
+use app::reservar::{Dependencias, reservar};
+use app::servicios::candado_pg::CandadoPg;
+use app::servicios::{Avisos, Candado, ErrorServicio, Google, Turnstile};
+use app::testing::{AvisosEnMemoria, GoogleEnMemoria, TurnstileDoble, ajustes};
+use dominio::reserva::{Preparada, Resultado};
+use dominio::validacion::validar_reserva;
+use jiff::Timestamp;
+use serde_json::json;
+use tokio::sync::oneshot;
+
+const MOTIVO: &str = "necesita PostgreSQL: DATABASE_URL (la CI lo corre con --ignored)";
+
+fn candado() -> CandadoPg {
+    let url = std::env::var("DATABASE_URL").unwrap_or_else(|_| panic!("{MOTIVO}"));
+    CandadoPg::new(url, 2)
+}
+
+#[derive(Default)]
+struct Traza(Mutex<Vec<&'static str>>);
+
+impl Traza {
+    fn apuntar(&self, paso: &'static str) {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).push(paso);
+    }
+
+    fn pasos(&self) -> Vec<&'static str> {
+        self.0.lock().unwrap_or_else(PoisonError::into_inner).clone()
+    }
+}
+
+/// Cualquier resultado: al candado solo le importa que el trabajo acabe.
+const HECHO: Resultado = Resultado::HoraOcupada;
+
+#[laravel::test]
+#[ignore = "necesita PostgreSQL: DATABASE_URL (la CI lo corre con --ignored)"]
+async fn dos_trabajos_del_mismo_dia_se_ejecutan_de_uno_en_uno() {
+    let candado = candado();
+    let traza = Traza::default();
+    let (a_dentro, a_ha_entrado) = oneshot::channel::<()>();
+
+    // `b` se lanza cuando `a` ya TIENE el bloqueo; `a` lo retiene 150 ms más.
+    let (a, b) = tokio::join!(
+        candado.con_dia(
+            "2026-11-03",
+            Box::pin(async {
+                traza.apuntar("a:entra");
+                let _ = a_dentro.send(());
+                tokio::time::sleep(Duration::from_millis(150)).await;
+                traza.apuntar("a:sale");
+                Ok(HECHO)
+            })
+        ),
+        async {
+            let _ = a_ha_entrado.await;
+            candado
+                .con_dia(
+                    "2026-11-03",
+                    Box::pin(async {
+                        traza.apuntar("b:entra");
+                        traza.apuntar("b:sale");
+                        Ok(HECHO)
+                    }),
+                )
+                .await
+        }
+    );
+    assert!(a.is_ok() && b.is_ok());
+    assert_eq!(traza.pasos(), ["a:entra", "a:sale", "b:entra", "b:sale"]);
+}
+
+#[laravel::test]
+#[ignore = "necesita PostgreSQL: DATABASE_URL (la CI lo corre con --ignored)"]
+async fn dias_distintos_no_se_bloquean_entre_si() {
+    let candado = candado();
+    let traza = Traza::default();
+    let (a_dentro, a_ha_entrado) = oneshot::channel::<()>();
+    let (b_dentro, b_ha_entrado) = oneshot::channel::<()>();
+
+    // `a` no suelta su día hasta que `b` ha entrado en el suyo: si se bloquearan, no acabaría nunca (y el plazo lo
+    // delataría).
+    let trabajos = async {
+        tokio::join!(
+            candado.con_dia(
+                "2026-11-03",
+                Box::pin(async {
+                    traza.apuntar("a:entra");
+                    let _ = a_dentro.send(());
+                    let _ = b_ha_entrado.await;
+                    traza.apuntar("a:sale");
+                    Ok(HECHO)
+                })
+            ),
+            async {
+                let _ = a_ha_entrado.await;
+                candado
+                    .con_dia(
+                        "2026-11-04",
+                        Box::pin(async {
+                            traza.apuntar("b:entra");
+                            let _ = b_dentro.send(());
+                            traza.apuntar("b:sale");
+                            Ok(HECHO)
+                        }),
+                    )
+                    .await
+            }
+        )
+    };
+    let (a, b) = tokio::time::timeout(Duration::from_secs(15), trabajos).await.unwrap();
+    assert!(a.is_ok() && b.is_ok());
+    assert_eq!(traza.pasos(), ["a:entra", "b:entra", "b:sale", "a:sale"]);
+}
+
+#[laravel::test]
+#[ignore = "necesita PostgreSQL: DATABASE_URL (la CI lo corre con --ignored)"]
+async fn si_el_trabajo_falla_el_error_sube_y_el_dia_queda_libre() {
+    let candado = candado();
+    let fallo = candado
+        .con_dia(
+            "2026-11-05",
+            Box::pin(async { Err(ErrorServicio("google caído".into())) }),
+        )
+        .await;
+    assert_eq!(fallo, Err(ErrorServicio("google caído".into())));
+    let libre = candado.con_dia("2026-11-05", Box::pin(async { Ok(HECHO) })).await;
+    assert_eq!(libre, Ok(HECHO));
+}
+
+fn peticion(clave: &str, nombre: &str) -> Preparada {
+    let cuerpo = json!({
+        "opcion": "manicura-rusa-m",
+        "inicio": "2026-11-03T11:00:00.000Z",
+        "nombre": nombre,
+        "telefono": "611223344",
+        "email": "c@mail.es",
+        "clave": clave,
+        "turnstile": "t",
+    });
+    match validar_reserva(&cuerpo).map(Preparada::new) {
+        Ok(Some(preparada)) => preparada,
+        Ok(None) => panic!("inicio sin instante"),
+        Err(error) => panic!("{error}"),
+    }
+}
+
+#[laravel::test]
+#[ignore = "necesita PostgreSQL: DATABASE_URL (la CI lo corre con --ignored)"]
+async fn s23_una_trabajadora_un_unico_hueco_a_las_12_y_dos_clientas_a_la_vez_una_sola_cita() {
+    let google = Arc::new(GoogleEnMemoria::new(&["trabajadora-1"]));
+    // Lo demás del día, ocupado: solo queda libre el hueco de 12:00 a 13:00 (Madrid, UTC+1).
+    google.ocupar(
+        "trabajadora-1",
+        &[
+            ("2026-11-03T10:00:00+01:00", "2026-11-03T12:00:00+01:00"),
+            ("2026-11-03T13:00:00+01:00", "2026-11-03T20:00:00+01:00"),
+        ],
+    );
+    google.espera_ms.store(100, Ordering::SeqCst);
+    let deps = Dependencias {
+        google: Arc::clone(&google) as Arc<dyn Google>,
+        candado: Arc::new(candado()) as Arc<dyn Candado>,
+        turnstile: Arc::new(TurnstileDoble::default()) as Arc<dyn Turnstile>,
+        avisos: Arc::new(AvisosEnMemoria::default()) as Arc<dyn Avisos>,
+        ajustes: Arc::new(ajustes(&["trabajadora-1"])),
+    };
+    // Viernes 30-oct-2026 a las 11:00 de Madrid.
+    let ahora = Timestamp::constant(1_793_354_400, 0);
+    let (ana, bea) = (
+        peticion("0f8fad5b-d9cb-469f-a165-70867728950e", "Ana"),
+        peticion("7c9e6679-7425-40de-944b-e07fc1f90ae7", "Bea"),
+    );
+
+    let (a, b) = tokio::join!(reservar(&ana, None, ahora, &deps), reservar(&bea, None, ahora, &deps));
+    let mut tipos = [a, b].map(|r| match r {
+        Ok(Resultado::Creada(_)) => "creada",
+        Ok(Resultado::HoraOcupada) => "hora-ocupada",
+        otro => panic!("{otro:?}"),
+    });
+    tipos.sort_unstable();
+    assert_eq!(tipos, ["creada", "hora-ocupada"]);
+    assert_eq!(google.eventos().len(), 1);
+}

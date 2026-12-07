@@ -1,0 +1,34 @@
+# H5 del spike: `cargo deny check licenses`. Lo que encaja en la política habitual de la org (permisivas) va en `allow`;
+# lo que no encaja se lista abajo como excepción con su crate y su motivo, para que se vea qué trae el framework.
+[licenses]
+version = 2
+confidence-threshold = 0.93
+# La lista es la política de la org, no la de este grafo: no avisar de las que no aparecen.
+unused-allowed-license = "allow"
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "Unlicense",
+    "0BSD",
+]
+
+# Lo que NO encaja en la lista permisiva de arriba (lo pide el brief: «listar lo que no encaje»).
+[[licenses.exceptions]]
+# Las raíces de confianza de Mozilla en formato de datos (las trae el cliente HTTP del framework).
+crate = "webpki-root-certs"
+allow = ["CDLA-Permissive-2.0"]
+
+[[licenses.exceptions]]
+# Solo para Windows (lo arrastra un crate del framework): cargo-deny mira todos los targets.
+crate = "winx"
+allow = ["Apache-2.0 WITH LLVM-exception"]
+
+[licenses.private]
+# Los crates del workspace (`UNLICENSED`, `publish = false`).
+ignore = true

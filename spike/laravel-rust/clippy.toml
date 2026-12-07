@@ -1,0 +1,5 @@
+# En los tests sí se permiten unwrap y expect.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+# Nombres propios que no son código: sin comillas invertidas en la documentación («..» conserva los de clippy).
+doc-valid-idents = ["GitHub", "PostgreSQL", "JavaScript", "TypeScript", ".."]

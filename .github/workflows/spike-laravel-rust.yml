@@ -1,0 +1,273 @@
+# Spike «Laravel Rust» (NO se despliega): mide en la CI las hipótesis H1-H7 del backend de citas reescrito con Laravel for
+# Rust (`spike/laravel-rust/`). Las cifras van a `$GITHUB_STEP_SUMMARY` (sin upload-artifact).
+#
+# - calidad: H1 (fmt + clippy pedantic con -D warnings), tests (con el candado contra un PostgreSQL REAL), H2 (dominio puro).
+# - deriva: el catálogo exportado de la web (`crates/dominio/datos/`) no puede quedarse atrás.
+# - medicion: H3 (build release en frío con /usr/bin/time -v), H4 (tamaño de target/) y H5 (cargo audit y cargo deny).
+# - mutacion: H6, solo a mano (workflow_dispatch).
+#
+# Runners: el repo es PÚBLICO y el grupo `cenit-runners` no admite repos públicos, así que los jobs van en `ubuntu-latest`
+# dentro de la imagen de Rust fijada por digest (desviación anotada en el PR; la decide Pablo).
+name: Spike Laravel Rust
+
+on:
+  pull_request:
+    paths:
+      - "spike/laravel-rust/**"
+      - ".github/workflows/spike-laravel-rust.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: spike-laravel-rust-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_BUILD_JOBS: "2"
+  CARGO_INCREMENTAL: "0"
+  CARGO_TERM_COLOR: never
+  CARGO_NET_RETRY: "5"
+
+defaults:
+  run:
+    shell: bash
+    working-directory: spike/laravel-rust
+
+jobs:
+  calidad:
+    name: Calidad (fmt, clippy, tests, H2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    container:
+      image: rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    services:
+      postgres:
+        image: postgres:17-trixie@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9
+        env:
+          POSTGRES_USER: citas
+          POSTGRES_PASSWORD: citas-ci
+          POSTGRES_DB: citas
+        options: >-
+          --health-cmd "pg_isready -U citas -d citas"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      RUSTFLAGS: "-D warnings"
+      DATABASE_URL: postgres://citas:citas-ci@postgres:5432/citas
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Caché de cargo (registro y target)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            /usr/local/cargo/registry/index
+            /usr/local/cargo/registry/cache
+            /usr/local/cargo/git/db
+            spike/laravel-rust/target
+          key: spike-laravel-rust-calidad-${{ hashFiles('spike/laravel-rust/Cargo.lock', 'spike/laravel-rust/rust-toolchain.toml') }}
+      - name: Toolchain
+        run: |
+          rustup show active-toolchain
+          rustc --version
+          cargo --version
+          cargo clippy --version
+      - name: rustfmt
+        run: cargo fmt --all --check
+      - name: H1 · clippy pedantic con -D warnings
+        run: |
+          cargo clippy --workspace --all-targets --locked -- -D warnings
+          {
+            echo "## H1 · clippy"
+            echo "clippy --workspace --all-targets -D warnings (pedantic, unwrap_used/expect_used = deny): **0 avisos**"
+            echo
+            echo "Excepciones acotadas en el código (\`#[allow]\`/\`#[expect]\`):"
+            echo '```'
+            grep -rnE '#!?\[(allow|expect)\(' crates || echo "(ninguna)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Tests
+        run: |
+          set -o pipefail
+          cargo test --workspace --locked 2>&1 | tee ../tests.log
+      - name: Candado contra PostgreSQL real
+        run: |
+          set -o pipefail
+          cargo test -p citas-api --test candado_pg --locked -- --ignored 2>&1 | tee ../candado.log
+      - name: Recuento de tests
+        run: |
+          contar() { awk '/^test result:/ { for (i = 1; i <= NF; i++) if ($i ~ /^(passed|failed|ignored);?$/) { gsub(";", "", $i); n[$i] += $(i - 1) } } END { printf "%d pasados, %d fallidos, %d ignorados", n["passed"], n["failed"], n["ignored"] }' "$1"; }
+          {
+            echo "## Tests"
+            echo "- cargo test --workspace: $(contar ../tests.log)"
+            echo "- candado_pg con --ignored (PostgreSQL 17 real): $(contar ../candado.log)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: H2 · el dominio no depende de Laravel ni de tokio
+        run: |
+          cargo tree -p dominio -e normal --locked | tee ../arbol-dominio.txt
+          {
+            echo "## H2 · cargo tree -p dominio -e normal"
+            echo "$(($(wc -l < ../arbol-dominio.txt) - 1)) dependencias (con repetidas):"
+            echo '```'
+            cat ../arbol-dominio.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          # La primera línea es el propio dominio, con la ruta del checkout (que contiene «laravel-rust»).
+          if tail -n +2 ../arbol-dominio.txt | grep -E '(laravel|tokio)[a-z_-]* v[0-9]'; then
+            echo "::error::H2 FALLA: el dominio depende de Laravel o de tokio"
+            exit 1
+          fi
+      - name: Tamaño de target/ (dev, tras clippy y tests)
+        run: |
+          echo "- target/ en dev tras clippy y tests: $(du -sh target | cut -f1)" >> "$GITHUB_STEP_SUMMARY"
+
+  deriva:
+    name: Deriva del catálogo exportado
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: .
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - name: Regenerar el JSON desde la web
+        run: >-
+          node --experimental-strip-types --disable-warning=ExperimentalWarning spike/laravel-rust/tools/exportar-datos.ts
+      - name: Sin diferencias
+        run: git diff --exit-code -- spike/laravel-rust/crates/dominio/datos
+
+  medicion:
+    name: Medición (H3, H4, H5)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Herramientas (GNU time, cargo-audit y cargo-deny fijados por sha256)
+        working-directory: /tmp
+        run: |
+          apt-get update -qq
+          apt-get install -y -qq --no-install-recommends time > /dev/null
+          descargar() {
+            curl -sSfL --retry 3 -A cenit-spike-client -o "$2" "$1"
+            echo "$3  $2" | sha256sum -c -
+            tar -xzf "$2"
+          }
+          descargar "https://github.com/rustsec/rustsec/releases/download/cargo-audit%2Fv0.23.0/cargo-audit-x86_64-unknown-linux-musl-v0.23.0.tgz" \
+            audit.tgz 4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811
+          descargar "https://github.com/EmbarkStudios/cargo-deny/releases/download/0.22.1/cargo-deny-0.22.1-x86_64-unknown-linux-musl.tar.gz" \
+            deny.tgz 13f7e825e9cb811c2f8de63f29b0f45851dfb53004029f0f2501af524728364d
+          install -m 0755 cargo-audit-x86_64-unknown-linux-musl-v0.23.0/cargo-audit /usr/local/cargo/bin/cargo-audit
+          install -m 0755 cargo-deny-0.22.1-x86_64-unknown-linux-musl/cargo-deny /usr/local/cargo/bin/cargo-deny
+      - name: Toolchain
+        run: |
+          rustup show active-toolchain
+          rustc --version
+      - name: Descarga de crates (aparte, no cuenta para H3)
+        run: |
+          inicio=$(date +%s)
+          cargo fetch --locked
+          echo "FETCH_S=$(($(date +%s) - inicio))" >> "$GITHUB_ENV"
+      - name: H3 · build release en frío
+        run: |
+          /usr/bin/time -v -o ../tiempo.txt cargo build --release --locked --offline
+          cat ../tiempo.txt
+          rss_kib=$(awk -F': ' '/Maximum resident set size/ { print $2 }' ../tiempo.txt)
+          reloj=$(awk -F': ' '/Elapsed \(wall clock\)/ { print $2 }' ../tiempo.txt)
+          segundos=$(echo "$reloj" | awk -F: '{ s = 0; for (i = 1; i <= NF; i++) s = s * 60 + $i; printf "%d", s }')
+          pico=$(cat /sys/fs/cgroup/memory.peak 2>/dev/null || echo "")
+          veredicto="PASA"
+          if [ "$rss_kib" -ge $((3 * 1024 * 1024)) ] || [ "$segundos" -ge 900 ]; then veredicto="FALLA"; fi
+          {
+            echo "## H3 · cargo build --release en frío (CARGO_BUILD_JOBS=2, $(nproc) CPU, $(awk '/^MemTotal:/ { printf "%d", $2 / 1024 }' /proc/meminfo) MiB)"
+            echo "- Reloj: **${reloj}** (${segundos} s; descarga de crates aparte: ${FETCH_S} s)"
+            echo "- RSS máximo (GNU time, el proceso más grande): **$((rss_kib / 1024)) MiB**"
+            if [ -n "$pico" ]; then echo "- Pico del cgroup del contenedor (memory.peak, todo el job): $((pico / 1024 / 1024)) MiB"; fi
+            echo "- Umbral: RSS < 3 GiB y < 15 min → **${veredicto}**"
+            echo "- Binario: $(du -h target/release/citas-api | cut -f1)"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: H4 · tamaño de target/
+        run: |
+          bytes=$(du -sb target | cut -f1)
+          veredicto="PASA"
+          if [ "$bytes" -ge $((6 * 1024 * 1024 * 1024)) ]; then veredicto="FALLA"; fi
+          echo "## H4 · target/ tras el build release: **$(du -sh target | cut -f1)** ($((bytes / 1024 / 1024)) MiB, umbral < 6 GiB: **${veredicto}**)" >> "$GITHUB_STEP_SUMMARY"
+      - name: H5 · cargo audit
+        run: |
+          set -o pipefail
+          cargo audit 2>&1 | tee ../audit.log
+          {
+            echo "## H5 · cargo audit 0.23.0"
+            echo '```'
+            grep -E 'Scanning|Loaded|vulnerabilit|warning' ../audit.log || echo "sin vulnerabilidades ni avisos"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: H5 · cargo deny check licenses
+        run: |
+          set -o pipefail
+          cargo deny --locked check licenses 2>&1 | tee ../deny.log
+          {
+            echo "## H5 · cargo deny 0.22.1 check licenses"
+            echo '```'
+            cat ../deny.log
+            echo '```'
+            echo "Excepciones de deny.toml (lo que no encaja en la lista permisiva):"
+            echo '```'
+            grep -A2 '^\[\[licenses.exceptions\]\]' deny.toml | grep -E '^(crate|allow)'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  mutacion:
+    name: Mutación del dominio (H6)
+    if: github.event_name == 'workflow_dispatch'
+    # Sin la variable, ubuntu-latest: `cenit-runners` no acepta este repo público (desviación anotada en el PR).
+    runs-on: ${{ vars.CI_RUNNER_MUTACION || 'ubuntu-latest' }}
+    timeout-minutes: 120
+    container:
+      image: rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: cargo-mutants 27.1.0 (fijado por sha256)
+        working-directory: /tmp
+        run: |
+          curl -sSfL --retry 3 -A cenit-spike-client -o mutants.tgz \
+            https://github.com/sourcefrog/cargo-mutants/releases/download/v27.1.0/cargo-mutants-x86_64-unknown-linux-gnu.tar.gz
+          echo "dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e  mutants.tgz" | sha256sum -c -
+          tar -xzf mutants.tgz
+          install -m 0755 cargo-mutants /usr/local/cargo/bin/cargo-mutants
+          cargo mutants --version
+      - name: H6 · cargo mutants --package dominio
+        run: |
+          inicio=$(date +%s)
+          estado=0
+          cargo mutants --package dominio --test-workspace false --no-shuffle 2>&1 | tee ../mutants.log || estado=$?
+          duracion=$(($(date +%s) - inicio))
+          laravel=$(cat mutants.out/log/*.log | grep -c 'Compiling laravel' || true)
+          {
+            echo "## H6 · cargo mutants 27.1.0 --package dominio"
+            echo "- Duración: **$((duracion / 60)) min $((duracion % 60)) s** (salida ${estado})"
+            echo "- \`Compiling laravel\` en los registros de los mutantes: **${laravel}** (0 = no recompila el framework)"
+            echo '```'
+            tail -n 3 ../mutants.log
+            echo '```'
+            for f in missed timeout unviable; do
+              if [ -s "mutants.out/$f.txt" ]; then echo "### $f"; echo '```'; cat "mutants.out/$f.txt"; echo '```'; fi
+            done
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$estado"
