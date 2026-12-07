@@ -196,8 +196,8 @@ async fn s22_si_la_hora_esta_ocupada_en_todos_los_calendarios_no_crea_nada_ni_en
 
     let resultado = reservar(&valida(&json!({})), None, AHORA, &m.deps).await;
     assert_eq!(resultado, Ok(Resultado::HoraOcupada));
-    assert!(m.google.eventos().is_empty());
-    assert!(m.google.correos().is_empty());
+    assert_eq!(m.google.eventos().len(), 0);
+    assert_eq!(m.google.correos().len(), 0);
 }
 
 #[laravel::test]
@@ -207,7 +207,7 @@ async fn s22_con_menos_de_2_h_de_antelacion_segun_el_reloj_del_servidor_la_hora_
     let tarde = Timestamp::constant(1_793_691_000, 0);
     let resultado = reservar(&valida(&json!({})), None, tarde, &m.deps).await;
     assert_eq!(resultado, Ok(Resultado::HoraOcupada));
-    assert!(m.google.eventos().is_empty());
+    assert_eq!(m.google.eventos().len(), 0);
 }
 
 #[laravel::test]
@@ -227,7 +227,7 @@ async fn s22_si_el_insert_choca_con_un_id_ya_existente_409_tampoco_se_confirma()
 
     let resultado = reservar(&valida(&json!({})), None, AHORA, &m.deps).await;
     assert_eq!(resultado, Ok(Resultado::HoraOcupada));
-    assert!(m.google.correos().is_empty());
+    assert_eq!(m.google.correos().len(), 0);
 }
 
 #[laravel::test]
@@ -289,9 +289,9 @@ async fn s26_sin_turnstile_valido_no_se_consulta_google_ni_se_crea_nada() {
         m.turnstile.llamadas(),
         [("token".to_owned(), Some("203.0.113.7".to_owned()), CLAVE.to_owned())]
     );
-    assert!(m.candado.dias().is_empty());
-    assert!(m.google.consultas().is_empty());
-    assert!(m.google.eventos().is_empty());
+    assert_eq!(m.candado.dias().len(), 0);
+    assert_eq!(m.google.consultas().len(), 0);
+    assert_eq!(m.google.eventos().len(), 0);
 }
 
 #[laravel::test]
@@ -300,7 +300,7 @@ async fn s25_si_google_falla_el_error_sube_y_no_se_crea_nada() {
     m.google.fallar_ocupacion("google freeBusy: HTTP 503");
     let resultado = reservar(&valida(&json!({})), None, AHORA, &m.deps).await;
     assert_eq!(resultado, Err(ErrorServicio("google freeBusy: HTTP 503".into())));
-    assert!(m.google.eventos().is_empty());
+    assert_eq!(m.google.eventos().len(), 0);
 }
 
 fn tipo(resultado: &Result<Resultado, ErrorServicio>) -> &'static str {

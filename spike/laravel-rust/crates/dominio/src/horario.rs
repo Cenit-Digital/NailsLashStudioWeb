@@ -129,7 +129,7 @@ mod tests {
             }]
         );
         assert_eq!(h.de(Weekday::Saturday), [Franja { abre: 600, cierra: 840 }]);
-        assert!(h.de(Weekday::Sunday).is_empty());
-        assert!(excepciones().is_empty());
+        assert_eq!(h.de(Weekday::Sunday).len(), 0);
+        assert_eq!(excepciones().len(), 0);
     }
 }

@@ -384,7 +384,10 @@ mod tests {
     #[test]
     fn s11_sin_excepciones_rige_el_horario_real() {
         let calendarios = libre_t1();
-        assert!(horas("2026-11-08", &Consulta::new(lunes_9h(), 60, &calendarios)).is_empty());
+        assert_eq!(
+            horas("2026-11-08", &Consulta::new(lunes_9h(), 60, &calendarios)).len(),
+            0
+        );
         assert_eq!(
             horas("2026-11-07", &Consulta::new(lunes_9h(), 240, &calendarios)),
             ["10:00"]
@@ -629,7 +632,7 @@ mod tests {
 
     #[test]
     fn s16_un_periodo_ilegible_ocupa_todo_el_dia() {
-        assert!(s16("ayer", "mañana").is_empty());
+        assert_eq!(s16("ayer", "mañana").len(), 0);
     }
 
     fn una_ocupada() -> Vec<CalendarioOcupado> {
@@ -664,8 +667,8 @@ mod tests {
         let calendarios = libre_t1();
         let c = Consulta::new(lunes_9h(), 60, &calendarios);
         assert_eq!(horas("2026-12-01", &c)[0], "10:00");
-        assert!(horas("2026-12-02", &c).is_empty());
-        assert!(horas("2026-11-01", &c).is_empty());
+        assert_eq!(horas("2026-12-02", &c).len(), 0);
+        assert_eq!(horas("2026-11-01", &c).len(), 0);
         assert_eq!(trabajadora_para_hueco("2026-12-02T09:00:00.000Z", &c), None);
     }
 }

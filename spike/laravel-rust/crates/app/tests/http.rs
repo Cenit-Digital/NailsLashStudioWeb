@@ -88,7 +88,7 @@ async fn rechaza_con_403_y_sin_cors(app: &Application, origen: Option<&str>) {
     assert_eq!(respuesta.status(), 403);
     assert_eq!(respuesta.json(), json!({"codigo": "origen"}));
     assert_eq!(respuesta.header("access-control-allow-origin"), None);
-    assert!(dobles.google.eventos().is_empty());
+    assert_eq!(dobles.google.eventos().len(), 0);
 }
 
 #[laravel::test]
@@ -172,7 +172,7 @@ async fn s27_dias_una_opcion_no_reservable_da_400_sin_consultar_google(app: Appl
         respuesta.json(),
         json!({"codigo": "peticion-invalida", "campo": "opcion"})
     );
-    assert!(dobles.google.consultas().is_empty());
+    assert_eq!(dobles.google.consultas().len(), 0);
 }
 
 // GET /horas
@@ -301,7 +301,7 @@ async fn s22_409_con_el_aviso_de_hora_ocupada(app: Application) {
         respuesta.json(),
         json!({"codigo": "hora-ocupada", "mensaje": "Esa hora acaba de ocuparse. Elige otra, por favor."})
     );
-    assert!(dobles.google.eventos().is_empty());
+    assert_eq!(dobles.google.eventos().len(), 0);
 }
 
 #[laravel::test]
@@ -311,7 +311,7 @@ async fn s26_403_si_turnstile_no_pasa(app: Application) {
     let respuesta = reservar(&app, cuerpo(json!({}))).await;
     assert_eq!(respuesta.status(), 403);
     assert_eq!(respuesta.json(), json!({"codigo": "verificacion"}));
-    assert!(dobles.google.eventos().is_empty());
+    assert_eq!(dobles.google.eventos().len(), 0);
 }
 
 #[laravel::test]
@@ -323,8 +323,8 @@ async fn s27_400_con_la_opcion_manicura_rusa_xl_xxl(app: Application) {
         respuesta.json(),
         json!({"codigo": "peticion-invalida", "campo": "opcion"})
     );
-    assert!(dobles.turnstile.llamadas().is_empty());
-    assert!(dobles.google.eventos().is_empty());
+    assert_eq!(dobles.turnstile.llamadas().len(), 0);
+    assert_eq!(dobles.google.eventos().len(), 0);
 }
 
 #[laravel::test]
@@ -382,7 +382,7 @@ async fn s25_si_google_falla_503_con_la_salida_para_la_clienta_y_una_linea_en_el
         })
     );
     assert_eq!(dobles.avisos.mensajes(), ["POST /reservas: google freeBusy: HTTP 503"]);
-    assert!(dobles.google.eventos().is_empty());
+    assert_eq!(dobles.google.eventos().len(), 0);
 }
 
 #[laravel::test]
