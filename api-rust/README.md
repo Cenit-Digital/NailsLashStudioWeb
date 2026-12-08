@@ -6,13 +6,13 @@ Port de `api/` (Hono + `pg`) a [Laravel for Rust](https://github.com/laravel/rus
 
 ## Qué es canónico durante la transición
 
-| Pieza                      | Canónico hoy                                          | Notas                                                                                                                                                                                                                            |
-| -------------------------- | ----------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Contrato HTTP              | `api/` (TS)                                           | `api-rust/` lo copia. Un cambio de contrato va primero a `api/src/app.test.ts` y se porta aquí, con su test en `crates/app/tests/http.rs`.                                                                                       |
-| Catálogo y datos del salón | `src/lib/citas/catalogo-datos.ts` y `src/lib/site.ts` | `crates/dominio/datos/*.json` se generan con `tools/exportar-datos.ts`. La CI falla si se quedan atrás (job «Deriva»).                                                                                                           |
-| Escenarios                 | `features/reserva_citas.feature`                      | Los tests de los dos backends citan los mismos `@sN`.                                                                                                                                                                            |
-| Imagen                     | las dos                                               | `nailslashstudioweb-citas-api` (TS, `api-image.yml`) y `nailslashstudioweb-citas-api-rust` (Rust, `api-rust-imagen.yml`).                                                                                                        |
-| Despliegue                 | ninguno de los dos todavía                            | `nails-citas` está suspendido en KubernetesInfrastructure: el salón real reserva por el Portal de Citas (decisión de Pablo del 18-11-2026). El canario por pesos se prepara en KubernetesInfrastructure y espera esa activación. |
+| Pieza                      | Canónico hoy                                          | Notas                                                                                                                                                                                                                                                                                                  |
+| -------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Contrato HTTP              | `api/` (TS)                                           | `api-rust/` lo copia. Un cambio de contrato va primero a `api/src/app.test.ts` y se porta aquí, con su test en `crates/app/tests/http.rs`.                                                                                                                                                             |
+| Catálogo y datos del salón | `src/lib/citas/catalogo-datos.ts` y `src/lib/site.ts` | `crates/dominio/datos/*.json` se generan con `tools/exportar-datos.ts`. La CI falla si se quedan atrás (job «Deriva»).                                                                                                                                                                                 |
+| Escenarios                 | `features/reserva_citas.feature`                      | Los tests de los dos backends citan los mismos `@sN`.                                                                                                                                                                                                                                                  |
+| Imagen                     | las dos                                               | `nailslashstudioweb-citas-api` (TS, `api-image.yml`) y `nailslashstudioweb-citas-api-rust` (Rust, `api-rust-imagen.yml`).                                                                                                                                                                              |
+| Despliegue                 | ninguno de los dos todavía                            | `nails-citas` está suspendido en KubernetesInfrastructure: el salón real reserva por el Portal de Citas (decisión de Pablo del 18-11-2026). Es la referencia verificada de la Ola 1: Pablo eligió la Academia como primera migración real (8-12-2026), así que este backend no se despliega por ahora. |
 
 **Cuándo deja de ser canónico `api/`:** cuando el backend de Rust lleve 7 días con el 100 % del tráfico en producción y sin
 alertas. Entonces otra PR borra `api/` y `api-image.yml`, y este README pasa a decir que `api-rust/` es el único backend.
@@ -26,7 +26,7 @@ Hasta ese día, cualquier cambio de comportamiento se hace en los dos.
   candado de PostgreSQL y avisos) y los dobles de los tests (`src/testing.rs`).
 - `tools/exportar-datos.ts`: exporta el catálogo y el NAP de la web al JSON del dominio.
 - `tools/comparar-ts-rust.py`: compara las dos API petición a petición (estado, cuerpo y CORS). La usa la CI de la
-  imagen y sirve para las pruebas de humo del canario (con `--con-google` contra dos despliegues reales).
+  imagen y sirve para las pruebas de humo de un canario futuro (con `--con-google` contra dos despliegues reales).
 - `Dockerfile`: dos etapas fijadas por digest, binario release y distroless `nonroot` (65532). Escucha en `0.0.0.0:8080`.
 
 ## Configuración (solo por el entorno)
@@ -34,7 +34,7 @@ Hasta ese día, cualquier cambio de comportamiento se hace en los dos.
 Las mismas variables que `api/src/config.ts`: `CITAS_CALENDARIOS`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
 `GOOGLE_REFRESH_TOKEN`, `CITAS_REMITENTE`, `CITAS_EMAIL_SALON`, `TURNSTILE_SECRETO`, `DATABASE_URL` y `PORT` (8080 por
 defecto). Como node-postgres, si `DATABASE_URL` no lleva contraseña se usa `PGPASSWORD`. Abre **una** conexión a
-PostgreSQL: el rol `citas_app` tiene `CONNECTION LIMIT 2` y durante el canario la otra es de la API de TS.
+PostgreSQL: el rol `citas_app` tiene `CONNECTION LIMIT 2` y en un canario junto a la de TS, la otra sería suya.
 
 Las del framework las fija la imagen: `SERVER_HOST=0.0.0.0`, `APP_ENV=production`, `APP_DEBUG=false` y
 `APP_BASE_PATH=/app`. Los registros van a stderr. `SERVER_SHUTDOWN_TIMEOUT` (20 s por defecto) es menor que los 30 s de

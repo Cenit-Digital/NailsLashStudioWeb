@@ -1,6 +1,6 @@
 [package]
 name = "citas-api"
-description = "La API de citas de Nails Lash Studio sobre Laravel for Rust (port de api/, se despliega con canario)."
+description = "La API de citas de Nails Lash Studio sobre Laravel for Rust (port de api/, referencia verificada de la Ola 1)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
