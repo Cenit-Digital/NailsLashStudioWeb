@@ -4,8 +4,8 @@
 //!
 //! Con tokio-postgres directo y un tope de conexiones, como el `pg.Pool` de `servidor.ts` (en producción, una: en el
 //! PostgreSQL compartido, `citas_app` tiene CONNECTION LIMIT 2). Como node-postgres (libpq), si la URL no lleva
-//! contraseña usa la de `PGPASSWORD`: en el clúster la URL va en un ConfigMap y la contraseña en un Secret. No usa la capa de base de datos del framework:
-//! arrastraría sqlx y sus migraciones para una sola consulta. Lo cubre `tests/candado_pg.rs` con un PostgreSQL real.
+//! contraseña usa la de `PGPASSWORD`: en el clúster la URL va en un `ConfigMap` y la contraseña en un `Secret`. No usa la
+//! capa de base de datos del framework: arrastraría sqlx y sus migraciones para una sola consulta. Lo cubre `tests/candado_pg.rs` con un PostgreSQL real.
 
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
