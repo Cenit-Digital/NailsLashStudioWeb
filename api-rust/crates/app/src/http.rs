@@ -78,7 +78,14 @@ pub async fn origen_y_cors(request: Request, next: Next) -> Response {
         next.run(request).await
     };
     poner(&mut respuesta, header::ACCESS_CONTROL_ALLOW_ORIGIN, ORIGEN);
-    poner(&mut respuesta, header::VARY, "Origin");
+    // Como `cors()` de Hono: `Vary: Origin` siempre y, en el preflight (que fija Allow-Headers), también
+    // `Access-Control-Request-Headers`.
+    let vary = if preflight {
+        "Origin, Access-Control-Request-Headers"
+    } else {
+        "Origin"
+    };
+    poner(&mut respuesta, header::VARY, vary);
     respuesta
 }
 

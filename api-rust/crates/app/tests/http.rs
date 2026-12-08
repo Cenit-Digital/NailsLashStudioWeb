@@ -138,6 +138,8 @@ async fn s28_el_preflight_de_reservas_permite_post_y_content_type(app: Applicati
     assert_eq!(respuesta.header("access-control-allow-methods"), Some("GET,POST"));
     assert_eq!(respuesta.header("access-control-allow-headers"), Some("Content-Type"));
     assert_eq!(respuesta.header("access-control-max-age"), Some("600"));
+    // Lo que manda Hono (lo vio el comparador de la CI contra la imagen de TS).
+    assert_eq!(respuesta.header("vary"), Some("Origin, Access-Control-Request-Headers"));
 }
 
 // GET /dias
