@@ -187,3 +187,47 @@ async fn s23_una_trabajadora_un_unico_hueco_a_las_12_y_dos_clientas_a_la_vez_una
     assert_eq!(tipos, ["creada", "hora-ocupada"]);
     assert_eq!(google.eventos().len(), 1);
 }
+
+// PGPASSWORD (como node-postgres): en el clúster la URL va en un ConfigMap, sin contraseña, y la contraseña en un Secret.
+
+#[test]
+fn una_url_sin_contrasena_toma_la_de_pgpassword() {
+    let candado = CandadoPg::new("postgresql://citas_app@pg:5432/citas".to_owned(), 1)
+        .con_password(Some("del-secret".to_owned()));
+    let config = candado.configuracion().unwrap();
+    assert_eq!(config.get_password(), Some(&b"del-secret"[..]));
+    assert_eq!(config.get_user(), Some("citas_app"));
+}
+
+#[test]
+fn la_contrasena_de_la_url_gana_a_pgpassword() {
+    let candado = CandadoPg::new("postgresql://u:de-la-url@pg:5432/citas".to_owned(), 1)
+        .con_password(Some("del-secret".to_owned()));
+    assert_eq!(candado.configuracion().unwrap().get_password(), Some(&b"de-la-url"[..]));
+}
+
+#[test]
+fn sin_pgpassword_ni_contrasena_en_la_url_va_sin_contrasena() {
+    for password in [None, Some(String::new())] {
+        let candado = CandadoPg::new("postgresql://u@pg:5432/citas".to_owned(), 1).con_password(password);
+        assert_eq!(candado.configuracion().unwrap().get_password(), None);
+    }
+}
+
+#[test]
+fn una_url_invalida_es_un_error_de_servicio() {
+    let error = CandadoPg::new("postgresql://u@pg:no-es-un-puerto/citas".to_owned(), 1)
+        .configuracion()
+        .unwrap_err();
+    assert!(error.0.starts_with("postgres: "), "{error:?}");
+}
+
+#[laravel::test]
+#[ignore = "necesita PostgreSQL: DATABASE_URL_SIN_CONTRASENA y PGPASSWORD_CI (la CI lo corre con --ignored)"]
+async fn conecta_con_la_url_sin_contrasena_y_pgpassword() {
+    let variable = |nombre: &str| std::env::var(nombre).unwrap_or_else(|_| panic!("necesita {nombre}"));
+    let candado =
+        CandadoPg::new(variable("DATABASE_URL_SIN_CONTRASENA"), 1).con_password(Some(variable("PGPASSWORD_CI")));
+    let resultado = candado.con_dia("2026-11-03", Box::pin(async { Ok(HECHO) })).await;
+    assert!(resultado.is_ok(), "{resultado:?}");
+}

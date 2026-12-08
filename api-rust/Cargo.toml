@@ -1,6 +1,7 @@
-# Spike «Laravel Rust» (NailsLashStudioWeb): el backend de citas de `api/` reescrito con Laravel for Rust para medir el
-# framework en CI. NO se despliega. El dominio puro vive en `crates/dominio` (sin Laravel ni tokio) y la aplicación HTTP
-# en `crates/app` (el esqueleto `laravel/rust` v0.2.0, recortado a lo que usa este backend).
+# Backend de citas de NailsLashStudioWeb con Laravel for Rust (`api-rust/`): el port de `api/` (Hono) que nació del spike
+# «Laravel Rust» (#62). Se despliega con canario junto al de TS (api-rust/README.md). El dominio puro vive en
+# `crates/dominio` (sin Laravel ni tokio) y la aplicación HTTP en `crates/app` (el esqueleto `laravel/rust` v0.2.0,
+# recortado a lo que usa este backend).
 [workspace]
 resolver = "3"
 members = ["crates/dominio", "crates/app"]

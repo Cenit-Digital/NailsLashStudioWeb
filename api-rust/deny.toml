@@ -1,5 +1,6 @@
-# H5 del spike: `cargo deny check licenses`. Lo que encaja en la política habitual de la org (permisivas) va en `allow`;
-# lo que no encaja se lista abajo como excepción con su crate y su motivo, para que se vea qué trae el framework.
+# Puerta de licencias (`cargo deny check licenses`, la H5 del spike). Lo que encaja en la política habitual de la org
+# (permisivas) va en `allow`; lo que no encaja se lista abajo como excepción con su crate y su motivo, para que se vea
+# qué trae el framework.
 [licenses]
 version = 2
 confidence-threshold = 0.93

@@ -1,0 +1,15 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate solo para el backend de citas en Laravel for Rust (api-rust/: Cargo, Dockerfile y rust-toolchain). Laravel Rust es beta: sus crates suben juntas, en un grupo con su etiqueta, y solo con 2 días de antigüedad para no coger una versión retirada. Cuando exista el preset de la organización (plan de la Fase 3, A1), extenderá ese preset en vez de config:recommended.",
+  "extends": ["config:recommended"],
+  "includePaths": ["api-rust/**"],
+  "packageRules": [
+    {
+      "description": "El framework y sus crates (laravel-rust y laravel-rust-*), juntos.",
+      "matchPackageNames": ["laravel-rust", "laravel-rust-*"],
+      "groupName": "laravel-rust",
+      "labels": ["laravel-rust"],
+      "minimumReleaseAge": "2 days"
+    }
+  ]
+}

@@ -95,3 +95,40 @@ async fn un_error_interno_de_cloudflare_tambien_es_fallo_del_servicio(_app: Appl
         Err(ErrorServicio("turnstile: internal-error".into()))
     );
 }
+
+// Contrato con Cloudflare REAL (red): las claves secretas de prueba oficiales y su token ficticio
+// (developers.cloudflare.com/turnstile/troubleshooting/testing/, comprobadas el 8-12-2026). Van con `--ignored` en un job
+// aparte de la CI que tolera los fallos de red; el resto de la batería no sale a Internet.
+
+/// El único token que aceptan las claves secretas de prueba.
+const TOKEN_FICTICIO: &str = "XXXX.DUMMY.TOKEN.XXXX";
+
+async fn contra_cloudflare(secreto: &str) -> Result<bool, ErrorServicio> {
+    TurnstileCloudflare::new(secreto.to_owned())
+        .verificar(TOKEN_FICTICIO, Some("203.0.113.7"), CLAVE)
+        .await
+}
+
+#[laravel::test]
+#[ignore = "sale a Internet: job «Contrato de Turnstile» de la CI, con --ignored"]
+async fn contrato_la_clave_que_siempre_pasa_da_true(_app: Application) {
+    assert_eq!(contra_cloudflare("1x0000000000000000000000000000000AA").await, Ok(true));
+}
+
+#[laravel::test]
+#[ignore = "sale a Internet: job «Contrato de Turnstile» de la CI, con --ignored"]
+async fn contrato_la_clave_que_siempre_falla_da_false(_app: Application) {
+    assert_eq!(
+        contra_cloudflare("2x0000000000000000000000000000000AA").await,
+        Ok(false)
+    );
+}
+
+#[laravel::test]
+#[ignore = "sale a Internet: job «Contrato de Turnstile» de la CI, con --ignored"]
+async fn contrato_un_token_ya_gastado_da_false_y_no_un_error(_app: Application) {
+    assert_eq!(
+        contra_cloudflare("3x0000000000000000000000000000000AA").await,
+        Ok(false)
+    );
+}

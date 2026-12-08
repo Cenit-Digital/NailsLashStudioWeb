@@ -72,6 +72,6 @@ harness.manifest.json
 harness.schema.json
 scripts/harness-upgrade.mjs
 
-# Spike «Laravel Rust»: el JSON que exporta `spike/laravel-rust/tools/exportar-datos.ts` (lo incrusta Rust con
-# `include_str!`; la CI del spike lo regenera y exige `git diff --exit-code`, así que su formato es el de JSON.stringify).
-spike/laravel-rust/crates/dominio/datos/
+# Backend Rust (`api-rust/`): el JSON que exporta `api-rust/tools/exportar-datos.ts` (lo incrusta Rust con
+# `include_str!`; la CI de api-rust lo regenera y exige `git diff --exit-code`, así que su formato es el de JSON.stringify).
+api-rust/crates/dominio/datos/

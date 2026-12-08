@@ -1,0 +1,260 @@
+name: Imagen de la API de citas (Rust)
+
+# Construye la imagen del backend de citas en Laravel for Rust (`api-rust/`), la prueba y la publica en GHCR. Mismo
+# patrón que api-image.yml (la de TS, que no cambia): candidato :candidato-sha-<commit>, configuración, tamaño, trivy,
+# humo dentro del candidato y, solo en main, el MISMO manifiesto re-etiquetado como :sha-<commit> con su digest en el
+# resumen, que se copia al Deployment de KubernetesInfrastructure. Nunca `latest`.
+# Diferencias con la de TS:
+# - Se construye con el Dockerfile multi-etapa de api-rust/ (docker build en ubuntu-latest), no con crane: es un binario
+#   que se compila.
+# - El digest se encadena desde `docker push` (no se relee la etiqueta recién escrita: GHCR puede dar MANIFEST_UNKNOWN).
+# - Un job compara la API de Rust con la de TS publicada (tools/comparar-ts-rust.py): mismo estado, cuerpo y CORS en los
+#   casos que no llegan a Google ni a PostgreSQL. El 403 de Turnstile pasa por Cloudflare real con la clave de prueba que
+#   siempre falla.
+# Runners: ubuntu-latest, por el mismo motivo que api-image.yml (repo PÚBLICO: cenit-runners no lo admite).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "api-rust/**"
+      - "src/lib/citas/**"
+      - "src/lib/site.ts"
+      - ".github/workflows/api-rust-imagen.yml"
+  pull_request:
+    paths:
+      - "api-rust/**"
+      - "src/lib/citas/**"
+      - "src/lib/site.ts"
+      - ".github/workflows/api-rust-imagen.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: api-rust-imagen-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NO_COLOR: "1"
+  IMAGEN: ghcr.io/cenit-digital/nailslashstudioweb-citas-api-rust
+  # La imagen de TS con la que se compara: la última publicada por api-image.yml en main (e54a46d, 4-12-2026), por digest.
+  IMAGEN_TS: ghcr.io/cenit-digital/nailslashstudioweb-citas-api@sha256:530f6a8107f284daee80c1f2f0f90c342c1a36f7109d995a7e220f036bf58b1a
+  # Suma de capas COMPRIMIDAS: distroless cc ~10 MB y el binario release ~10-20 MB.
+  TOPE_BYTES: "60000000"
+
+jobs:
+  candidato:
+    name: Construir candidato, configuración, tamaño y escaneo
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      candidato: ${{ steps.subir.outputs.candidato }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - &herramientas
+        name: Herramientas con versión y sha256 fijados (crane, trivy)
+        env:
+          HERRAMIENTAS: |
+            crane https://github.com/google/go-containerregistry/releases/download/v0.22.1/go-containerregistry_Linux_x86_64.tar.gz 0ab7a1d6932a213aed964ce97666c3077fe691c8606413674a8b3e0b9ec4cda0
+            trivy https://github.com/aquasecurity/trivy/releases/download/v0.69.3/trivy_0.69.3_Linux-64bit.tar.gz 1816b632dfe529869c740c0913e36bd1629cb7688bd5634f4a858c1d57c88b75
+        run: |
+          python3 - <<'PY'
+          import hashlib, io, os, sys, tarfile, urllib.request
+          destino = os.path.join(os.environ["RUNNER_TEMP"], "bin")
+          os.makedirs(destino, exist_ok=True)
+          for linea in os.environ["HERRAMIENTAS"].splitlines():
+              if not linea.strip():
+                  continue
+              nombre, url, esperado = linea.split()
+              datos = urllib.request.urlopen(url, timeout=120).read()
+              if hashlib.sha256(datos).hexdigest() != esperado:  # no assert: PYTHONOPTIMIZE lo quitaría
+                  sys.exit(f"sha256 de {nombre} distinto del fijado")
+              with tarfile.open(fileobj=io.BytesIO(datos)) as tf:
+                  tf.extract(nombre, destino, filter="data")
+              os.chmod(os.path.join(destino, nombre), 0o755)
+          PY
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+      - name: Construir y subir el candidato (docker build del Dockerfile multi-etapa)
+        id: subir
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FUENTE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          printf '%s' "$TOKEN" | crane auth login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset TOKEN
+          ref="$IMAGEN:candidato-sha-$GITHUB_SHA"
+          inicio=$(date +%s)
+          DOCKER_BUILDKIT=1 docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.source=$FUENTE" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.description=API de reservas de citas de Nails Lash Studio (Laravel for Rust)" \
+            -t "$ref" api-rust
+          echo "- Construcción: $(($(date +%s) - inicio)) s" >> "$GITHUB_STEP_SUMMARY"
+          docker push "$ref" | tee "$RUNNER_TEMP/push.log"
+          digest="$(grep -oE 'digest: sha256:[0-9a-f]{64}' "$RUNNER_TEMP/push.log" | tail -n 1 | cut -d' ' -f2)"
+          [ -n "$digest" ] || { echo "::error::docker push no dio el digest"; exit 1; }
+          candidato="$IMAGEN@$digest"
+          echo "candidato=$candidato" >> "$GITHUB_OUTPUT"
+          echo "- candidato: \`$ref@$digest\`" >> "$GITHUB_STEP_SUMMARY"
+      - name: Configuración de la imagen (usuario, WORKDIR, ENV y ENTRYPOINT)
+        env:
+          CANDIDATO: ${{ steps.subir.outputs.candidato }}
+        run: |
+          set -euo pipefail
+          crane config "$CANDIDATO" | python3 -I -c '
+          import json, sys
+          c = json.load(sys.stdin)["config"]
+          env = dict(e.split("=", 1) for e in c.get("Env", []))
+          fallos = [m for m, ok in [
+              ("User 65532:65532", c.get("User") == "65532:65532"),
+              ("WorkingDir /app", c.get("WorkingDir") == "/app"),
+              ("Entrypoint /app/citas-api", c.get("Entrypoint") == ["/app/citas-api"]),
+              ("SERVER_HOST=0.0.0.0", env.get("SERVER_HOST") == "0.0.0.0"),
+              ("APP_ENV=production", env.get("APP_ENV") == "production"),
+              ("APP_DEBUG=false", env.get("APP_DEBUG") == "false"),
+              ("APP_BASE_PATH=/app", env.get("APP_BASE_PATH") == "/app"),
+              ("PORT=8080", env.get("PORT") == "8080"),
+          ] if not ok]
+          print(json.dumps(c, indent=1))
+          sys.exit("configuración incorrecta: " + ", ".join(fallos) if fallos else 0)'
+      - name: Tamaño (suma de capas comprimidas)
+        env:
+          CANDIDATO: ${{ steps.subir.outputs.candidato }}
+        run: |
+          set -euo pipefail
+          bytes="$(crane manifest "$CANDIDATO" | python3 -I -c 'import json,sys; print(sum(l["size"] for l in json.load(sys.stdin)["layers"]))')"
+          echo "Tamaño comprimido: ${bytes} bytes (tope ${TOPE_BYTES})"
+          echo "- Tamaño comprimido: $((bytes / 1000000)) MB (tope $((TOPE_BYTES / 1000000)) MB)" >> "$GITHUB_STEP_SUMMARY"
+          [ "$bytes" -lt "$TOPE_BYTES" ] || { echo "::error::La imagen ocupa ${bytes} bytes, no menos que el tope"; exit 1; }
+      # Puerta: falla con vulnerabilidades CRITICAL que ya tienen arreglo. El informe de HIGH se imprime sin bloquear.
+      - name: Escaneo de vulnerabilidades (trivy contra el registro)
+        env:
+          CANDIDATO: ${{ steps.subir.outputs.candidato }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          t() { trivy image --image-src remote --cache-dir "$RUNNER_TEMP/trivy" --skip-version-check "$@" "$CANDIDATO"; }
+          echo "::group::Informe CRITICAL y HIGH (no bloquea)"
+          t --scanners vuln --severity CRITICAL,HIGH --format table --exit-code 0
+          echo "::endgroup::"
+          t --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1
+
+  # Arranque del candidato con docker run (distroless: no hay shell dentro, así que no va como `container:`).
+  humo:
+    name: Prueba de arranque y comparación con TS
+    needs: candidato
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CANDIDATO: ${{ needs.candidato.outputs.candidato }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Descargar las imágenes
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset TOKEN
+          docker pull -q "$CANDIDATO"
+          docker pull -q "$IMAGEN_TS"
+      - name: Contenido de /app
+        run: |
+          set -euo pipefail
+          id="$(docker create "$CANDIDATO")"
+          docker export "$id" | tar -t | grep -E '^app/' | sort | tee "$RUNNER_TEMP/app.txt"
+          docker rm "$id" > /dev/null
+          for ruta in app/citas-api app/public/ app/resources/views/ app/storage/logs/; do
+            grep -qx "$ruta" "$RUNNER_TEMP/app.txt" || { echo "::error::falta $ruta en la imagen"; exit 1; }
+          done
+      # @s28: los secretos llegan solo por el entorno; sin ellos el arranque falla nombrándolos, sin valores.
+      - name: Sin entorno → sale con 1 nombrando las variables que faltan
+        run: |
+          set -uo pipefail
+          salida="$(docker run --rm "$CANDIDATO" 2>&1)"
+          rc=$?
+          echo "$salida"
+          [ "$rc" = 1 ] || { echo "::error::salió con $rc (se esperaba 1)"; exit 1; }
+          echo "$salida" | grep -q 'Faltan variables de entorno: CITAS_CALENDARIOS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, CITAS_REMITENTE, CITAS_EMAIL_SALON, TURNSTILE_SECRETO, DATABASE_URL' \
+            || { echo "::error::no nombra las variables que faltan"; exit 1; }
+      # Las dos API con el mismo entorno ficticio y la clave secreta de prueba de Turnstile que SIEMPRE falla
+      # (developers.cloudflare.com/turnstile/troubleshooting/testing/). Rust con la raíz de solo lectura y un usuario
+      # arbitrario, como en el clúster; publicada con -p para probar que escucha en 0.0.0.0.
+      - name: Arrancar las dos API (Rust en 8080, TS en 8081)
+        run: |
+          set -euo pipefail
+          entorno=(-e CITAS_CALENDARIOS=humo -e GOOGLE_CLIENT_ID=humo -e GOOGLE_CLIENT_SECRET=humo
+            -e GOOGLE_REFRESH_TOKEN=humo -e CITAS_REMITENTE=humo@example.com -e CITAS_EMAIL_SALON=humo@example.com
+            -e TURNSTILE_SECRETO=2x0000000000000000000000000000000AA
+            -e DATABASE_URL=postgresql://humo@127.0.0.1:1/no_existe -e PGPASSWORD=humo)
+          docker run -d --name rust --read-only --tmpfs /app/storage:uid=65532,gid=65532 --cap-drop ALL \
+            --security-opt no-new-privileges -p 127.0.0.1:8080:8080 "${entorno[@]}" "$CANDIDATO"
+          docker run -d --name ts --read-only --tmpfs /tmp --cap-drop ALL -p 127.0.0.1:8081:8080 -e PORT=8080 -e HOME=/tmp \
+            "${entorno[@]}" "$IMAGEN_TS"
+          for i in $(seq 1 40); do
+            if curl -sf -o /dev/null http://127.0.0.1:8080/salud && curl -sf -o /dev/null http://127.0.0.1:8081/salud; then
+              echo "las dos escuchan (intento $i)"; exit 0
+            fi
+            sleep 0.5
+          done
+          docker logs rust; docker logs ts
+          echo "::error::alguna API no escuchó en 20 s"; exit 1
+      - name: Rust · /salud, /up y /metrics
+        run: |
+          set -euo pipefail
+          [ "$(curl -s http://127.0.0.1:8080/salud)" = '{"ok":true}' ] || { echo "::error::/salud"; exit 1; }
+          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/up)" = 200 ] || { echo "::error::/up"; exit 1; }
+          curl -sf http://127.0.0.1:8080/metrics | grep -q '^citas_peticiones_total' || { echo "::error::/metrics"; exit 1; }
+      - name: TS frente a Rust (estado, cuerpo y CORS)
+        run: |
+          set -euo pipefail
+          python3 -I api-rust/tools/comparar-ts-rust.py --ts http://127.0.0.1:8081 --rust http://127.0.0.1:8080 \
+            | tee "$RUNNER_TEMP/comparacion.txt"
+      - name: Resumen y registros
+        if: always()
+        run: |
+          { echo "## TS frente a Rust"; echo '```'; cat "$RUNNER_TEMP/comparacion.txt" 2>/dev/null || echo "(sin comparación)"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          echo "::group::registro de Rust"; docker logs rust 2>&1 || true; echo "::endgroup::"
+          echo "::group::registro de TS"; docker logs ts 2>&1 || true; echo "::endgroup::"
+          docker rm -f rust ts > /dev/null 2>&1 || true
+
+  # Solo en main: re-etiqueta en el registro el MISMO manifiesto que pasó el escaneo, el humo y la comparación.
+  publicar:
+    name: Publicar
+    needs: [candidato, humo]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - *herramientas
+      - name: Etiquetar :sha-<commit> y dejar la referencia para el Deployment
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CANDIDATO: ${{ needs.candidato.outputs.candidato }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$TOKEN" | crane auth login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          unset TOKEN
+          crane tag "$CANDIDATO" "sha-$GITHUB_SHA"
+          ref="$IMAGEN:sha-$GITHUB_SHA@${CANDIDATO#*@}"
+          echo "$ref"
+          { echo "## Imagen publicada"; echo ""; echo '```'; echo "$ref"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

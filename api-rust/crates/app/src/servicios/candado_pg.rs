@@ -3,7 +3,8 @@
 //! no deja el día bloqueado. No guarda ninguna fila ni dato personal.
 //!
 //! Con tokio-postgres directo y un tope de conexiones, como el `pg.Pool` de `servidor.ts` (en producción, una: en el
-//! PostgreSQL compartido, `citas_app` tiene CONNECTION LIMIT 2). No usa la capa de base de datos del framework:
+//! PostgreSQL compartido, `citas_app` tiene CONNECTION LIMIT 2). Como node-postgres (libpq), si la URL no lleva
+//! contraseña usa la de `PGPASSWORD`: en el clúster la URL va en un ConfigMap y la contraseña en un Secret. No usa la capa de base de datos del framework:
 //! arrastraría sqlx y sus migraciones para una sola consulta. Lo cubre `tests/candado_pg.rs` con un PostgreSQL real.
 
 use std::sync::{Mutex, PoisonError};
@@ -28,6 +29,8 @@ fn pg(error: &tokio_postgres::Error) -> ErrorServicio {
 #[derive(Debug)]
 pub struct CandadoPg {
     url: String,
+    /// La de `PGPASSWORD`: solo se usa si la URL no trae contraseña.
+    password: Option<String>,
     /// Una por conexión: el tope del pool.
     permisos: Semaphore,
     libres: Mutex<Vec<Client>>,
@@ -39,9 +42,32 @@ impl CandadoPg {
     pub fn new(url: String, conexiones: usize) -> Self {
         Self {
             url,
+            password: None,
             permisos: Semaphore::new(conexiones.max(1)),
             libres: Mutex::new(Vec::new()),
         }
+    }
+
+    /// La contraseña de `PGPASSWORD`, para una URL sin contraseña (una vacía no cuenta).
+    #[must_use]
+    pub fn con_password(mut self, password: Option<String>) -> Self {
+        self.password = password.filter(|p| !p.is_empty());
+        self
+    }
+
+    /// La configuración de conexión: la URL y, si no trae contraseña, la de `PGPASSWORD`.
+    ///
+    /// # Errors
+    ///
+    /// Si la URL no es válida.
+    pub fn configuracion(&self) -> Result<tokio_postgres::Config, ErrorServicio> {
+        let mut config: tokio_postgres::Config = self.url.parse().map_err(|e| pg(&e))?;
+        if config.get_password().is_none()
+            && let Some(password) = &self.password
+        {
+            config.password(password.as_str());
+        }
+        Ok(config)
     }
 
     fn libres(&self) -> std::sync::MutexGuard<'_, Vec<Client>> {
@@ -49,8 +75,8 @@ impl CandadoPg {
     }
 }
 
-async fn conectar(url: &str) -> Result<Client, ErrorServicio> {
-    let (cliente, conexion) = tokio_postgres::connect(url, NoTls).await.map_err(|e| pg(&e))?;
+async fn conectar(config: &tokio_postgres::Config) -> Result<Client, ErrorServicio> {
+    let (cliente, conexion) = config.connect(NoTls).await.map_err(|e| pg(&e))?;
     // Sin esto, el error de una conexión inactiva (PostgreSQL reiniciado) se perdería: queda en el log y la siguiente
     // reserva reconecta.
     tokio::spawn(async move {
@@ -117,7 +143,7 @@ impl Candado for CandadoPg {
         let libre = self.libres().pop().filter(|cliente| !cliente.is_closed());
         let mut cliente = match libre {
             Some(cliente) => cliente,
-            None => conectar(&self.url).await?,
+            None => conectar(&self.configuracion()?).await?,
         };
         let (resultado, rota) = en_transaccion(&mut cliente, fecha, trabajo).await;
         if !rota {

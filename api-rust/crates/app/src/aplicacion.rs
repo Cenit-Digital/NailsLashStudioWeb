@@ -72,7 +72,9 @@ pub fn produccion(config: Config) -> ApplicationBuilder {
         .with_services(move |app| {
             app.instance_as(Arc::new(GoogleApi::new(config.google)) as Arc<dyn Google>);
             app.instance_as(Arc::new(TurnstileCloudflare::new(config.turnstile_secreto)) as Arc<dyn Turnstile>);
-            app.instance_as(Arc::new(CandadoPg::new(config.database_url, 1)) as Arc<dyn Candado>);
+            // Una conexión: `citas_app` tiene CONNECTION LIMIT 2 y la API de TS usa la otra durante el canario.
+            let candado = CandadoPg::new(config.database_url, 1).con_password(config.database_password);
+            app.instance_as(Arc::new(candado) as Arc<dyn Candado>);
             app.instance_as(Arc::new(AvisosLog) as Arc<dyn Avisos>);
             app.instance(Ajustes {
                 calendarios: config.calendarios,

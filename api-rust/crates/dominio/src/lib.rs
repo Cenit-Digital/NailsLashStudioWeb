@@ -1,4 +1,4 @@
-//! Dominio puro de la reserva de citas de Nails Lash Studio (spike «Laravel Rust»).
+//! Dominio puro de la reserva de citas de Nails Lash Studio (backend `api-rust/`, nacido del spike «Laravel Rust»).
 //!
 //! Port de `src/lib/citas/{catalogo,disponibilidad}.ts`, `src/lib/horario.ts` (la parte que usa el backend) y de la
 //! lógica sin red de `api/src/{validacion,mensajes,reservar}.ts`. Sin red, sin reloj propio (`ahora` se inyecta) y sin

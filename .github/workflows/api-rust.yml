@@ -1,27 +1,40 @@
-# Spike «Laravel Rust» (NO se despliega): mide en la CI las hipótesis H1-H7 del backend de citas reescrito con Laravel for
-# Rust (`spike/laravel-rust/`). Las cifras van a `$GITHUB_STEP_SUMMARY` (sin upload-artifact).
+# CI del backend de citas en Laravel for Rust (`api-rust/`), el port de `api/` que nació del spike #62. Las cifras van a
+# `$GITHUB_STEP_SUMMARY` (sin upload-artifact).
 #
-# - calidad: H1 (fmt + clippy pedantic con -D warnings), tests (con el candado contra un PostgreSQL REAL), H2 (dominio puro).
+# - calidad: fmt + clippy pedantic con -D warnings, tests (con el candado contra un PostgreSQL REAL) y el dominio puro
+#   (`cargo tree -p dominio` sin Laravel ni tokio).
 # - deriva: el catálogo exportado de la web (`crates/dominio/datos/`) no puede quedarse atrás.
-# - medicion: H3 (build release en frío con /usr/bin/time -v), H4 (tamaño de target/) y H5 (cargo audit y cargo deny).
-# - mutacion: H6, solo a mano (workflow_dispatch).
+# - auditoria: build release en frío (tiempo y memoria, informativo), cargo audit y cargo deny (puertas).
+# - contrato-turnstile: Cloudflare REAL con sus claves secretas de prueba; tolera la caída de la red, no un cambio de
+#   contrato.
+# - mutacion: cargo-mutants del dominio, a mano (workflow_dispatch) y cada lunes (schedule, sobre main).
+# La imagen se construye en api-rust-imagen.yml.
 #
 # Runners: el repo es PÚBLICO y el grupo `cenit-runners` no admite repos públicos, así que los jobs van en `ubuntu-latest`
-# dentro de la imagen de Rust fijada por digest (desviación anotada en el PR; la decide Pablo).
-name: Spike Laravel Rust
+# dentro de la imagen de Rust fijada por digest (la misma que el Dockerfile).
+name: API de citas (Rust)
 
 on:
+  push:
+    branches: [main]
+    paths: &rutas
+      - "api-rust/**"
+      # La deriva del catálogo: el JSON del dominio sale de estas fuentes de la web.
+      - "src/lib/citas/**"
+      - "src/lib/site.ts"
+      - ".github/workflows/api-rust.yml"
   pull_request:
-    paths:
-      - "spike/laravel-rust/**"
-      - ".github/workflows/spike-laravel-rust.yml"
+    paths: *rutas
+  schedule:
+    # Lunes 03:17 UTC: la mutación del dominio (y la batería entera) sobre main.
+    - cron: "17 3 * * 1"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: spike-laravel-rust-${{ github.event_name }}-${{ github.ref }}
+  group: api-rust-${{ github.event_name }}-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -33,11 +46,11 @@ env:
 defaults:
   run:
     shell: bash
-    working-directory: spike/laravel-rust
+    working-directory: api-rust
 
 jobs:
   calidad:
-    name: Calidad (fmt, clippy, tests, H2)
+    name: Calidad (fmt, clippy, tests, dominio puro)
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container:
@@ -57,6 +70,9 @@ jobs:
     env:
       RUSTFLAGS: "-D warnings"
       DATABASE_URL: postgres://citas:citas-ci@postgres:5432/citas
+      # Como en el clúster: la URL sin contraseña y la contraseña aparte (PGPASSWORD).
+      DATABASE_URL_SIN_CONTRASENA: postgres://citas@postgres:5432/citas
+      PGPASSWORD_CI: citas-ci
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -68,8 +84,8 @@ jobs:
             /usr/local/cargo/registry/index
             /usr/local/cargo/registry/cache
             /usr/local/cargo/git/db
-            spike/laravel-rust/target
-          key: spike-laravel-rust-calidad-${{ hashFiles('spike/laravel-rust/Cargo.lock', 'spike/laravel-rust/rust-toolchain.toml') }}
+            api-rust/target
+          key: api-rust-calidad-${{ hashFiles('api-rust/Cargo.lock', 'api-rust/rust-toolchain.toml') }}
       - name: Toolchain
         run: |
           rustup show active-toolchain
@@ -143,12 +159,12 @@ jobs:
           package-manager-cache: false
       - name: Regenerar el JSON desde la web
         run: >-
-          node --experimental-strip-types --disable-warning=ExperimentalWarning spike/laravel-rust/tools/exportar-datos.ts
+          node --experimental-strip-types --disable-warning=ExperimentalWarning api-rust/tools/exportar-datos.ts
       - name: Sin diferencias
-        run: git diff --exit-code -- spike/laravel-rust/crates/dominio/datos
+        run: git diff --exit-code -- api-rust/crates/dominio/datos
 
   medicion:
-    name: Medición (H3, H4, H5)
+    name: Auditoría (cargo audit, cargo deny) y medición del build
     runs-on: ubuntu-latest
     timeout-minutes: 45
     container:
@@ -163,7 +179,7 @@ jobs:
           apt-get update -qq
           apt-get install -y -qq --no-install-recommends time > /dev/null
           descargar() {
-            curl -sSfL --retry 3 -A cenit-spike-client -o "$2" "$1"
+            curl -sSfL --retry 3 -A cenit-ci-client -o "$2" "$1"
             echo "$3  $2" | sha256sum -c -
             tar -xzf "$2"
           }
@@ -231,10 +247,48 @@ jobs:
             echo '```'
           } | tee -a "$GITHUB_STEP_SUMMARY"
 
+  contrato-turnstile:
+    name: Contrato de Turnstile (Cloudflare real)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Caché de cargo (registro y target)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        with:
+          path: |
+            /usr/local/cargo/registry/index
+            /usr/local/cargo/registry/cache
+            /usr/local/cargo/git/db
+            api-rust/target
+          key: api-rust-contrato-${{ hashFiles('api-rust/Cargo.lock', 'api-rust/rust-toolchain.toml') }}
+      - name: Compilar el test (sin red hacia Cloudflare todavía)
+        run: cargo test -p citas-api --test turnstile --locked --no-run
+      # Tolera la RED, no el contrato: si los tests fallan y challenges.cloudflare.com no responde, es un aviso; si
+      # responde y fallan, Cloudflare cambió algo que la API usa y el job falla.
+      - name: siteverify con las claves secretas de prueba oficiales
+        run: |
+          set -o pipefail
+          if cargo test -p citas-api --test turnstile --locked -- --ignored contrato_ 2>&1 | tee ../contrato.log; then
+            echo "- Contrato de Turnstile contra Cloudflare real: $(grep -E '^test result:' ../contrato.log)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if ! curl -sS -o /dev/null --max-time 15 -X POST https://challenges.cloudflare.com/turnstile/v0/siteverify; then
+            echo "::warning::challenges.cloudflare.com no responde: el contrato de Turnstile no se ha podido comprobar"
+            echo "- Contrato de Turnstile: SIN RED (aviso, no fallo)" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "::error::Cloudflare responde y el contrato de Turnstile falla"
+          exit 1
+
   mutacion:
-    name: Mutación del dominio (H6)
-    if: github.event_name == 'workflow_dispatch'
-    # Sin la variable, ubuntu-latest: `cenit-runners` no acepta este repo público (desviación anotada en el PR).
+    name: Mutación del dominio
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    # Sin la variable, ubuntu-latest: `cenit-runners` no acepta este repo público.
     runs-on: ${{ vars.CI_RUNNER_MUTACION || 'ubuntu-latest' }}
     timeout-minutes: 120
     container:
@@ -246,7 +300,7 @@ jobs:
       - name: cargo-mutants 27.1.0 (fijado por sha256)
         working-directory: /tmp
         run: |
-          curl -sSfL --retry 3 -A cenit-spike-client -o mutants.tgz \
+          curl -sSfL --retry 3 -A cenit-ci-client -o mutants.tgz \
             https://github.com/sourcefrog/cargo-mutants/releases/download/v27.1.0/cargo-mutants-x86_64-unknown-linux-gnu.tar.gz
           echo "dfe6dc37d0342c891d2829b5a695aa57c2d0edecef7e7d0399a30cc6e206411e  mutants.tgz" | sha256sum -c -
           tar -xzf mutants.tgz

@@ -1,4 +1,4 @@
-//! La API de citas de Nails Lash Studio sobre Laravel for Rust (spike «Laravel Rust»; port de `api/`).
+//! La API de citas de Nails Lash Studio sobre Laravel for Rust (backend `api-rust/`; port de `api/`).
 //!
 //! La lógica pura vive en el crate `dominio`; aquí solo está lo que toca HTTP, el contenedor de servicios, el reloj del
 //! framework y los servicios externos (Google, Turnstile y PostgreSQL).

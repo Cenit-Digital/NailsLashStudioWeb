@@ -16,6 +16,8 @@ pub struct Config {
     pub email_salon: String,
     pub turnstile_secreto: String,
     pub database_url: String,
+    /// `PGPASSWORD`, opcional: la contraseña si `DATABASE_URL` no la lleva (como node-postgres).
+    pub database_password: Option<String>,
 }
 
 /// Por qué no arranca.
@@ -79,6 +81,7 @@ pub fn leer_config(entorno: impl Fn(&str) -> Option<String>) -> Result<Config, E
         email_salon: valor("CITAS_EMAIL_SALON"),
         turnstile_secreto: valor("TURNSTILE_SECRETO"),
         database_url: valor("DATABASE_URL"),
+        database_password: entorno("PGPASSWORD").filter(|p| !p.is_empty()),
     })
 }
 
@@ -133,8 +136,17 @@ mod tests {
                 email_salon: "salon@nails.es".into(),
                 turnstile_secreto: "turnstile".into(),
                 database_url: "postgres://u:p@pg:5432/citas".into(),
+                database_password: None,
             }
         );
+    }
+
+    #[test]
+    fn pgpassword_es_opcional_y_una_vacia_no_cuenta() {
+        let con = leer_config(entorno(&[("PGPASSWORD", Some("clave"))])).unwrap();
+        assert_eq!(con.database_password.as_deref(), Some("clave"));
+        let vacia = leer_config(entorno(&[("PGPASSWORD", Some(""))])).unwrap();
+        assert_eq!(vacia.database_password, None);
     }
 
     #[test]

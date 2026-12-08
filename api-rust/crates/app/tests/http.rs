@@ -452,3 +452,140 @@ async fn metrics_cuenta_las_peticiones_y_las_reservas_sin_origin(app: Applicatio
         "{texto}"
     );
 }
+
+// CORS también en las respuestas de error (como el `cors()` de Hono, que va antes de las rutas): sin ellas el navegador
+// no deja a la web leer el motivo del 400, 403, 409 o 413.
+
+fn con_cors(respuesta: &TestResponse) {
+    assert_eq!(respuesta.header("access-control-allow-origin"), Some(ORIGEN));
+    assert_eq!(respuesta.header("vary"), Some("Origin"));
+}
+
+#[laravel::test]
+async fn cors_en_el_400_de_un_json_roto(app: Application) {
+    montar(&app);
+    let respuesta = app
+        .post("/reservas")
+        .header("origin", ORIGEN)
+        .header("content-type", "application/json")
+        .body("{roto")
+        .await;
+    assert_eq!(respuesta.status(), 400);
+    con_cors(&respuesta);
+}
+
+#[laravel::test]
+async fn cors_en_el_413_de_un_cuerpo_de_mas_de_16_kib(app: Application) {
+    montar(&app);
+    let respuesta = reservar(&app, cuerpo(json!({"nombre": "a".repeat(16 * 1024)}))).await;
+    assert_eq!(respuesta.status(), 413);
+    con_cors(&respuesta);
+}
+
+#[laravel::test]
+async fn el_413_no_depende_del_content_type(app: Application) {
+    montar(&app);
+    let respuesta = app
+        .post("/reservas")
+        .header("origin", ORIGEN)
+        .header("content-type", "text/plain")
+        .body("x".repeat(16 * 1024 + 1))
+        .await;
+    assert_eq!(respuesta.status(), 413);
+    assert_eq!(
+        respuesta.json(),
+        json!({"codigo": "peticion-invalida", "campo": "cuerpo"})
+    );
+    con_cors(&respuesta);
+}
+
+#[laravel::test]
+async fn cors_en_el_400_de_validacion(app: Application) {
+    montar(&app);
+    let respuesta = reservar(&app, cuerpo(json!({"email": "no-es-un-email"}))).await;
+    assert_eq!(respuesta.status(), 400);
+    con_cors(&respuesta);
+}
+
+#[laravel::test]
+async fn cors_en_el_403_de_turnstile(app: Application) {
+    let dobles = montar(&app);
+    dobles.turnstile.pasa.store(false, Ordering::SeqCst);
+    let respuesta = reservar(&app, cuerpo(json!({}))).await;
+    assert_eq!(respuesta.status(), 403);
+    con_cors(&respuesta);
+}
+
+#[laravel::test]
+async fn cors_en_el_409_de_hora_ocupada(app: Application) {
+    let dobles = montar(&app);
+    let ocupado = [("2026-11-03T09:00:00Z", "2026-11-03T10:00:00Z")];
+    dobles.google.ocupar("trabajadora-1", &ocupado);
+    dobles.google.ocupar("trabajadora-2", &ocupado);
+    let respuesta = reservar(&app, cuerpo(json!({}))).await;
+    assert_eq!(respuesta.status(), 409);
+    con_cors(&respuesta);
+}
+
+#[laravel::test]
+async fn cors_en_el_400_de_dias_y_horas(app: Application) {
+    montar(&app);
+    for ruta in ["/dias?opcion=nada", "/horas?opcion=manicura-rusa-m&fecha=x"] {
+        let respuesta = app.get(ruta).header("origin", ORIGEN).await;
+        assert_eq!(respuesta.status(), 400, "{ruta}");
+        con_cors(&respuesta);
+    }
+}
+
+#[laravel::test]
+async fn el_preflight_de_otro_origen_da_403_sin_cabeceras_cors(app: Application) {
+    montar(&app);
+    for origen in [Some("https://evil.example"), None] {
+        let mut peticion = app
+            .request(Method::OPTIONS, "/reservas")
+            .header("access-control-request-method", "POST")
+            .header("access-control-request-headers", "content-type");
+        if let Some(origen) = origen {
+            peticion = peticion.header("origin", origen);
+        }
+        let respuesta = peticion.await;
+        assert_eq!(respuesta.status(), 403, "{origen:?}");
+        assert_eq!(respuesta.json(), json!({"codigo": "origen"}));
+        for cabecera in [
+            "access-control-allow-origin",
+            "access-control-allow-methods",
+            "access-control-allow-headers",
+            "access-control-max-age",
+        ] {
+            assert_eq!(respuesta.header(cabecera), None, "{cabecera} con {origen:?}");
+        }
+    }
+}
+
+#[laravel::test]
+async fn el_preflight_de_dias_y_horas_tambien_da_204(app: Application) {
+    let dobles = montar(&app);
+    for ruta in ["/dias", "/horas"] {
+        let respuesta = app
+            .request(Method::OPTIONS, ruta)
+            .header("origin", ORIGEN)
+            .header("access-control-request-method", "GET")
+            .await;
+        assert_eq!(respuesta.status(), 204, "{ruta}");
+        assert_eq!(respuesta.header("access-control-allow-origin"), Some(ORIGEN));
+        assert_eq!(respuesta.header("access-control-allow-methods"), Some("GET,POST"));
+    }
+    assert_eq!(dobles.google.consultas().len(), 0);
+}
+
+#[laravel::test]
+async fn el_403_de_origen_no_lleva_ni_cors_ni_vary(app: Application) {
+    montar(&app);
+    let respuesta = app
+        .get("/dias?opcion=manicura-rusa-m")
+        .header("origin", "https://evil.example")
+        .await;
+    assert_eq!(respuesta.status(), 403);
+    assert_eq!(respuesta.header("access-control-allow-origin"), None);
+    assert_eq!(respuesta.header("vary"), None);
+}
