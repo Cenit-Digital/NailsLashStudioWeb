@@ -149,19 +149,24 @@ jobs:
           unset TOKEN
           python3 -I tools/ensamblar-imagen.py --entrada "$RUNNER_TEMP/imagen" --salida "$RUNNER_TEMP/capa.tar"
           ref="$IMAGEN:candidato-sha-$GITHUB_SHA"
-          crane append --platform linux/amd64 -b "$BASE" -f "$RUNNER_TEMP/capa.tar" -t "$ref"
+          # crane append y crane mutate imprimen la referencia por digest de lo que suben: se encadenan por digest y no
+          # por la etiqueta, porque GHCR puede tardar en resolver una etiqueta recién escrita (MANIFEST_UNKNOWN al leerla
+          # en el mismo segundo, run 48014532301 del Nodo Central, 8-12-2026). Los pasos siguientes del job leen $CANDIDATO.
+          anexada="$(crane append --platform linux/amd64 -b "$BASE" -f "$RUNNER_TEMP/capa.tar" -t "$ref")"
           # Usuario numérico (node de la imagen oficial): con runAsNonRoot el kubelet no puede comprobar un nombre.
-          crane mutate "$ref" -t "$ref" \
+          cand="$(crane mutate "$anexada" -t "$ref" \
             --user 1000:1000 --workdir /app --cmd node,/app/servidor.mjs \
             --env NODE_ENV=production \
             --label "org.opencontainers.image.source=$FUENTE" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
-            --label "org.opencontainers.image.description=API de reservas de citas de Nails Lash Studio (Hono + pg, bundle ESM)"
-          echo "- candidato: \`$ref@$(crane digest "$ref")\`" >> "$GITHUB_STEP_SUMMARY"
+            --label "org.opencontainers.image.description=API de reservas de citas de Nails Lash Studio (Hono + pg, bundle ESM)")"
+          case "$cand" in "$IMAGEN"@sha256:*) ;; *) echo "::error::crane mutate no devolvió una referencia por digest: $cand"; exit 1 ;; esac
+          echo "CANDIDATO=$cand" >> "$GITHUB_ENV"
+          echo "- candidato: \`$ref@${cand#*@}\`" >> "$GITHUB_STEP_SUMMARY"
       - name: Configuración de la imagen (usuario, WORKDIR, ENV y CMD)
         run: |
           set -euo pipefail
-          crane config "$IMAGEN:candidato-sha-$GITHUB_SHA" | python3 -I -c '
+          crane config "$CANDIDATO" | python3 -I -c '
           import json, sys
           c = json.load(sys.stdin)["config"]
           env = dict(e.split("=", 1) for e in c.get("Env", []))
@@ -177,7 +182,7 @@ jobs:
       - name: Tamaño (suma de capas comprimidas)
         run: |
           set -euo pipefail
-          bytes="$(crane manifest "$IMAGEN:candidato-sha-$GITHUB_SHA" | python3 -I -c 'import json,sys; print(sum(l["size"] for l in json.load(sys.stdin)["layers"]))')"
+          bytes="$(crane manifest "$CANDIDATO" | python3 -I -c 'import json,sys; print(sum(l["size"] for l in json.load(sys.stdin)["layers"]))')"
           echo "Tamaño comprimido: ${bytes} bytes (tope ${TOPE_BYTES})"
           echo "- Tamaño comprimido: $((bytes / 1000000)) MB (tope $((TOPE_BYTES / 1000000)) MB)" >> "$GITHUB_STEP_SUMMARY"
           [ "$bytes" -lt "$TOPE_BYTES" ] || { echo "::error::La imagen ocupa ${bytes} bytes, no menos que el tope"; exit 1; }
@@ -188,7 +193,7 @@ jobs:
           TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          t() { trivy image --image-src remote --cache-dir "$RUNNER_TEMP/trivy" --skip-version-check "$@" "$IMAGEN:candidato-sha-$GITHUB_SHA"; }
+          t() { trivy image --image-src remote --cache-dir "$RUNNER_TEMP/trivy" --skip-version-check "$@" "$CANDIDATO"; }
           echo "::group::Informe CRITICAL y HIGH (no bloquea)"
           t --scanners vuln --severity CRITICAL,HIGH --format table --exit-code 0
           echo "::endgroup::"
