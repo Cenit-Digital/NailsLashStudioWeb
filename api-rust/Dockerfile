@@ -8,7 +8,7 @@
 # vacíos. Los registros salen por stderr (LOG_CHANNEL por defecto), así que `storage/` no se escribe; en el clúster la raíz
 # es de solo lectura y `storage/` lleva un emptyDir por si el framework lo necesitara.
 
-FROM docker.io/library/rust:1.100.0-trixie@sha256:223cc32ddca8f3ee90c436dbc94b6b5f052ea7f9653c5201e9612f08ad7d21b8 AS compilar
+FROM docker.io/library/rust:1.100.1-trixie@sha256:df62ac7989cb1de3fe91497ed50fdb5148534baafcb75bdabef0a5f7b965f7a2 AS compilar
 WORKDIR /src
 ENV CARGO_TERM_COLOR=never CARGO_INCREMENTAL=0
 COPY . .
