@@ -1,0 +1,17 @@
+{
+  "nombre": "Nails Lash Studio",
+  "direccion": {
+    "centroComercial": "C.C. El Zoco",
+    "via": "Av. de Atenas 75",
+    "local": "Local 41",
+    "planta": "Planta 0",
+    "codigoPostal": "28232",
+    "localidad": "Las Rozas de Madrid"
+  },
+  "telefono": "625 22 33 66",
+  "horario": {
+    "lunesAViernes": "10:00-20:00",
+    "sabado": "10:00-14:00",
+    "domingo": "cerrado"
+  }
+}

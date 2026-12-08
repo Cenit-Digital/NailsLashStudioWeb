@@ -1,0 +1,25 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Renovate solo para el backend de citas en Laravel for Rust: api-rust/ (Cargo, Dockerfile) y sus dos workflows (imágenes de los contenedores y acciones). Laravel Rust es beta: sus crates suben juntas, en un grupo con su etiqueta, y solo con 2 días de antigüedad para no coger una versión retirada. La imagen de Rust sube a la vez en el Dockerfile y en la CI. Cuando exista el preset de la organización (plan de la Fase 3, A1), extenderá ese preset en vez de config:recommended.",
+  "extends": ["config:recommended"],
+  "includePaths": [
+    "api-rust/**",
+    ".github/workflows/api-rust.yml",
+    ".github/workflows/api-rust-imagen.yml"
+  ],
+  "packageRules": [
+    {
+      "description": "El framework y sus crates (laravel-rust y laravel-rust-*), juntos.",
+      "matchPackageNames": ["laravel-rust", "laravel-rust-*"],
+      "groupName": "laravel-rust",
+      "labels": ["laravel-rust"],
+      "minimumReleaseAge": "2 days"
+    },
+    {
+      "description": "La imagen de Rust, la misma en el Dockerfile y en los jobs de la CI: un solo PR para todas.",
+      "matchDatasources": ["docker"],
+      "matchPackageNames": ["/^(docker\\.io/library/)?rust$/"],
+      "groupName": "imagen de Rust"
+    }
+  ]
+}

@@ -1,0 +1,10 @@
+# H6: cargo-mutants (CI, solo workflow_dispatch). Únicas exclusiones: dos mutantes EQUIVALENTES, que ningún test puede
+# matar porque el programa mutado se comporta igual:
+exclude_re = [
+    # `excepciones()` ya devuelve una lista vacía (como EXCEPCIONES en la web, D5): cambiarla por otra vacía no cambia nada.
+    "replace excepciones -> &'static\\[Excepcion\\] with Vec::leak\\(Vec::new\\(\\)\\)",
+    # El desfase del día se mide a las 12:00Z; `12 + 60` minutos son las 01:12Z, que también caen después del cambio de
+    # hora (01:00Z), así que el desfase es el mismo todos los días del año. Solo ese `*` (columna 50 de
+    # `medianoche + 12 * 60 * MS_POR_MINUTO`); los demás `*` de la función siguen mutándose.
+    "disponibilidad\\.rs:\\d+:50: replace \\* with \\+ in huecos_del_dia",
+]

@@ -16,9 +16,14 @@ name: Publicar en GitHub Pages
 on:
   push:
     branches: [main]
-    # El backend de citas (`api/`, T-8) no forma parte del sitio estático: cambiarlo solo no publica.
+    # Los backends de citas (`api/`, T-8, y su port en Laravel Rust, `api-rust/`, con su CI y su Renovate) no forman parte
+    # del sitio estático: cambiarlos solo no publica.
     paths-ignore:
       - 'api/**'
+      - 'api-rust/**'
+      - 'renovate.json'
+      - '.github/workflows/api-rust.yml'
+      - '.github/workflows/api-rust-imagen.yml'
   workflow_dispatch:
 
 env:

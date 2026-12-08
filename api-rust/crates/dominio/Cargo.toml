@@ -1,0 +1,17 @@
+[package]
+name = "dominio"
+description = "Dominio puro de la reserva de citas: catálogo, disponibilidad en Europe/Madrid, validación, textos y decisión de reserva. Sin Laravel ni tokio (H2)."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+jiff.workspace = true
+
+[lints]
+workspace = true
