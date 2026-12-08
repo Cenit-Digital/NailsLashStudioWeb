@@ -2,7 +2,8 @@
 
 Port de `api/` (Hono + `pg`) a [Laravel for Rust](https://github.com/laravel/rust-framework) `=0.2.0`. Nació del spike
 #62 y es la Ola 1 de la adopción de Laravel Rust en Cenit Digital. Mismo contrato HTTP que la de TS: `GET /dias`,
-`GET /horas`, `POST /reservas` y `GET /salud`. Añade `GET /metrics` (Prometheus) y `GET /up` (la sonda del framework).
+`GET /horas`, `POST /reservas` y `GET /salud`. Añade `GET /metrics` (Prometheus). La ruta `/up` del framework no se usa: el middleware de origen la rechaza (403) como
+cualquier ruta que no sea `/salud` ni `/metrics`, y las sondas usan `/salud`.
 
 ## Qué es canónico durante la transición
 

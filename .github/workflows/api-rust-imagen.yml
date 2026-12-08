@@ -222,11 +222,10 @@ jobs:
           done
           docker logs rust; docker logs ts
           echo "::error::alguna API no escuchó en 20 s"; exit 1
-      - name: Rust · /salud, /up y /metrics
+      - name: Rust · /salud y /metrics
         run: |
           set -euo pipefail
           [ "$(curl -s http://127.0.0.1:8080/salud)" = '{"ok":true}' ] || { echo "::error::/salud"; exit 1; }
-          [ "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/up)" = 200 ] || { echo "::error::/up"; exit 1; }
           curl -sf http://127.0.0.1:8080/metrics | grep -q '^citas_peticiones_total' || { echo "::error::/metrics"; exit 1; }
       - name: TS frente a Rust (estado, cuerpo y CORS)
         run: |
