@@ -94,7 +94,9 @@ jobs:
           unset TOKEN
           ref="$IMAGEN:candidato-sha-$GITHUB_SHA"
           inicio=$(date +%s)
-          DOCKER_BUILDKIT=1 docker build --pull --platform linux/amd64 \
+          # Sin atestaciones (provenance ni SBOM): así el registro guarda un manifiesto simple de linux/amd64 y no un índice,
+          # como la imagen de TS (el tamaño, trivy y el digest del Deployment se leen de ese manifiesto).
+          DOCKER_BUILDKIT=1 docker build --pull --platform linux/amd64 --provenance=false --sbom=false \
             --label "org.opencontainers.image.source=$FUENTE" \
             --label "org.opencontainers.image.revision=$GITHUB_SHA" \
             --label "org.opencontainers.image.description=API de reservas de citas de Nails Lash Studio (Laravel for Rust)" \
@@ -132,7 +134,12 @@ jobs:
           CANDIDATO: ${{ steps.subir.outputs.candidato }}
         run: |
           set -euo pipefail
-          bytes="$(crane manifest "$CANDIDATO" | python3 -I -c 'import json,sys; print(sum(l["size"] for l in json.load(sys.stdin)["layers"]))')"
+          bytes="$(crane manifest "$CANDIDATO" | python3 -I -c '
+          import json, sys
+          m = json.load(sys.stdin)
+          if "layers" not in m:
+              sys.exit("se esperaba un manifiesto simple, no un índice: " + m.get("mediaType", "?"))
+          print(sum(l["size"] for l in m["layers"]))')"
           echo "Tamaño comprimido: ${bytes} bytes (tope ${TOPE_BYTES})"
           echo "- Tamaño comprimido: $((bytes / 1000000)) MB (tope $((TOPE_BYTES / 1000000)) MB)" >> "$GITHUB_STEP_SUMMARY"
           [ "$bytes" -lt "$TOPE_BYTES" ] || { echo "::error::La imagen ocupa ${bytes} bytes, no menos que el tope"; exit 1; }
