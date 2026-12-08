@@ -273,11 +273,17 @@ jobs:
       - name: siteverify con las claves secretas de prueba oficiales
         run: |
           set -o pipefail
-          if cargo test -p citas-api --test turnstile --locked -- --ignored contrato_ 2>&1 | tee ../contrato.log; then
+          # Exige que corran los 3: si el filtro deja de casar con algún test (un cambio de nombre), cargo saldría con 0.
+          if cargo test -p citas-api --test turnstile --locked -- --ignored contrato_ 2>&1 | tee ../contrato.log \
+            && grep -qE '^test result: ok\. 3 passed;' ../contrato.log; then
             echo "- Contrato de Turnstile contra Cloudflare real: $(grep -E '^test result:' ../contrato.log)" >> "$GITHUB_STEP_SUMMARY"
             exit 0
           fi
-          if ! curl -sS -o /dev/null --max-time 15 -X POST https://challenges.cloudflare.com/turnstile/v0/siteverify; then
+          # Con -f, un 5xx de Cloudflare también cuenta como caída suya y no como un cambio de contrato. Con la clave de
+          # prueba y el token ficticio siteverify da 200 (sin cuerpo da 415, que -f tomaría por caída).
+          if ! curl -fsS -o /dev/null --max-time 15 \
+            --data 'secret=2x0000000000000000000000000000000AA&response=XXXX.DUMMY.TOKEN.XXXX' \
+            https://challenges.cloudflare.com/turnstile/v0/siteverify; then
             echo "::warning::challenges.cloudflare.com no responde: el contrato de Turnstile no se ha podido comprobar"
             echo "- Contrato de Turnstile: SIN RED (aviso, no fallo)" >> "$GITHUB_STEP_SUMMARY"
             exit 0

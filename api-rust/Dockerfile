@@ -17,7 +17,9 @@ RUN cargo build --release --locked --bin citas-api \
     && mkdir -p /salida/app/public /salida/app/resources/views /salida/app/storage/logs
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:46bae1955087b0be4992274c775bbc94896c664fad4a45c0ab0cbbb6d4cf47ea
-COPY --from=compilar --chown=65532:65532 /salida/app /app
+# El binario y las carpetas, de root y solo de lectura para el usuario que ejecuta; solo storage/ es suyo.
+COPY --from=compilar /salida/app /app
+COPY --from=compilar --chown=65532:65532 /salida/app/storage /app/storage
 WORKDIR /app
 # El servidor escucha por defecto en 127.0.0.1:8000: en un contenedor tiene que ser 0.0.0.0 (deployment.md, «Running the
 # server»). `PORT` (8080 por defecto, como la API de TS) lo traduce `aplicacion.rs` a SERVER_PORT.

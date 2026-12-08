@@ -530,9 +530,17 @@ async fn cors_en_el_409_de_hora_ocupada(app: Application) {
 #[laravel::test]
 async fn cors_en_el_400_de_dias_y_horas(app: Application) {
     montar(&app);
-    for ruta in ["/dias?opcion=nada", "/horas?opcion=manicura-rusa-m&fecha=x"] {
+    for (ruta, campo) in [
+        ("/dias?opcion=nada", "opcion"),
+        ("/horas?opcion=manicura-rusa-m&fecha=x", "fecha"),
+    ] {
         let respuesta = app.get(ruta).header("origin", ORIGEN).await;
         assert_eq!(respuesta.status(), 400, "{ruta}");
+        assert_eq!(
+            respuesta.json(),
+            json!({"codigo": "peticion-invalida", "campo": campo}),
+            "{ruta}"
+        );
         con_cors(&respuesta);
     }
 }

@@ -193,9 +193,9 @@ jobs:
       # @s28: los secretos llegan solo por el entorno; sin ellos el arranque falla nombrándolos, sin valores.
       - name: Sin entorno → sale con 1 nombrando las variables que faltan
         run: |
-          set -uo pipefail
-          salida="$(docker run --rm "$CANDIDATO" 2>&1)"
-          rc=$?
+          set -euo pipefail
+          rc=0
+          salida="$(docker run --rm "$CANDIDATO" 2>&1)" || rc=$?
           echo "$salida"
           [ "$rc" = 1 ] || { echo "::error::salió con $rc (se esperaba 1)"; exit 1; }
           echo "$salida" | grep -q 'Faltan variables de entorno: CITAS_CALENDARIOS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN, CITAS_REMITENTE, CITAS_EMAIL_SALON, TURNSTILE_SECRETO, DATABASE_URL' \

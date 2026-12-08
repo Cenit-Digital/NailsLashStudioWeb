@@ -47,6 +47,8 @@ class Caso:
     ruta: str
     cabeceras: dict[str, str] = field(default_factory=dict)
     cuerpo: bytes | None = None
+    # El estado que deben dar LAS DOS: sin esto, dos API caídas por igual (o dos 503 de Cloudflare) saldrían «idénticas».
+    esperado: int = 200
 
 
 def reserva(**cambios: str) -> bytes:
@@ -68,33 +70,36 @@ def casos(con_google: bool) -> list[Caso]:
     json_web = {"origin": ORIGEN, "content-type": "application/json"}
     lista = [
         Caso("salud", "GET", "/salud"),
-        Caso("dias sin Origin", "GET", "/dias?opcion=manicura-rusa-m"),
-        Caso("dias de otro origen", "GET", "/dias?opcion=manicura-rusa-m", {"origin": "https://evil.example"}),
-        Caso("dias con barra final", "GET", "/dias?opcion=manicura-rusa-m", {"origin": ORIGEN + "/"}),
-        Caso("dias opcion inexistente", "GET", "/dias?opcion=nada", web),
-        Caso("dias opcion no reservable", "GET", "/dias?opcion=manicura-rusa-xl-xxl", web),
-        Caso("horas sin fecha", "GET", "/horas?opcion=manicura-rusa-m", web),
-        Caso("horas fecha mal escrita", "GET", "/horas?opcion=manicura-rusa-m&fecha=2026-11-7", web),
-        Caso("horas opcion inexistente", "GET", "/horas?opcion=nada&fecha=2026-11-07", web),
+        Caso("dias sin Origin", "GET", "/dias?opcion=manicura-rusa-m", esperado=403),
+        Caso("dias de otro origen", "GET", "/dias?opcion=manicura-rusa-m", {"origin": "https://evil.example"}, esperado=403),
+        Caso("dias con barra final", "GET", "/dias?opcion=manicura-rusa-m", {"origin": ORIGEN + "/"}, esperado=403),
+        Caso("dias opcion inexistente", "GET", "/dias?opcion=nada", web, esperado=400),
+        Caso("dias opcion no reservable", "GET", "/dias?opcion=manicura-rusa-xl-xxl", web, esperado=400),
+        Caso("horas sin fecha", "GET", "/horas?opcion=manicura-rusa-m", web, esperado=400),
+        Caso("horas fecha mal escrita", "GET", "/horas?opcion=manicura-rusa-m&fecha=2026-11-7", web, esperado=400),
+        Caso("horas opcion inexistente", "GET", "/horas?opcion=nada&fecha=2026-11-07", web, esperado=400),
         Caso(
             "preflight de reservas",
             "OPTIONS",
             "/reservas",
             {"origin": ORIGEN, "access-control-request-method": "POST", "access-control-request-headers": "content-type"},
+            esperado=204,
         ),
         Caso(
             "preflight de otro origen",
             "OPTIONS",
             "/reservas",
             {"origin": "https://evil.example", "access-control-request-method": "POST"},
+            esperado=403,
         ),
-        Caso("reserva sin Origin", "POST", "/reservas", {"content-type": "application/json"}, reserva()),
-        Caso("reserva JSON roto", "POST", "/reservas", json_web, b"{roto"),
-        Caso("reserva de mas de 16 KiB", "POST", "/reservas", json_web, reserva(nombre="a" * 16 * 1024)),
-        Caso("reserva opcion no reservable", "POST", "/reservas", json_web, reserva(opcion="manicura-rusa-xl-xxl")),
-        Caso("reserva email invalido", "POST", "/reservas", json_web, reserva(email="no-es-un-email")),
-        Caso("reserva sin clave", "POST", "/reservas", json_web, reserva(clave="")),
-        Caso("reserva con Turnstile que no pasa", "POST", "/reservas", json_web, reserva()),
+        Caso("reserva sin Origin", "POST", "/reservas", {"content-type": "application/json"}, reserva(), esperado=403),
+        Caso("reserva JSON roto", "POST", "/reservas", json_web, b"{roto", esperado=400),
+        Caso("reserva de mas de 16 KiB", "POST", "/reservas", json_web, reserva(nombre="a" * 16 * 1024), esperado=413),
+        Caso("reserva opcion no reservable", "POST", "/reservas", json_web, reserva(opcion="manicura-rusa-xl-xxl"), esperado=400),
+        Caso("reserva email invalido", "POST", "/reservas", json_web, reserva(email="no-es-un-email"), esperado=400),
+        Caso("reserva sin clave", "POST", "/reservas", json_web, reserva(clave=""), esperado=400),
+        # 403 «verificacion»: Turnstile rechaza el token antes del candado y de Google (nunca se crea nada).
+        Caso("reserva con Turnstile que no pasa", "POST", "/reservas", json_web, reserva(), esperado=403),
     ]
     if con_google:
         # Un sábado dentro de la ventana de 30 días (abre de 10:00 a 14:00).
@@ -139,6 +144,9 @@ def comparar(ts: str, rust: str, caso: Caso) -> list[str]:
         time.sleep(2)  # una vez: cambio de minuto o caché recién vaciada en una de las dos
         a, b = pedir(ts, caso), pedir(rust, caso)
     diferencias = []
+    for lado, (estado, cuerpo, _) in (("TS", a), ("Rust", b)):
+        if estado != caso.esperado:
+            diferencias.append(f"{lado} dio {estado} y se esperaba {caso.esperado}: {json.dumps(cuerpo)[:200]}")
     if a[0] != b[0]:
         diferencias.append(f"estado: TS {a[0]} · Rust {b[0]}")
     if a[1] != b[1]:

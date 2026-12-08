@@ -47,7 +47,8 @@ gracia del pod.
   de la red) y mutación del dominio (a mano y cada lunes).
 - `api-rust-imagen.yml`: construye la imagen, la escanea con trivy, la arranca y la compara con la de TS. En `main`
   publica `:sha-<commit>` y deja su digest en el resumen.
-- Renovate (`renovate.json`, solo `api-rust/`): `laravel-rust` y `laravel-rust-*` van en el grupo `laravel-rust`, con su
-  etiqueta y 2 días de antigüedad mínima.
+- Renovate (`renovate.json`, solo `api-rust/` y sus dos workflows): `laravel-rust` y `laravel-rust-*` van en el grupo
+  `laravel-rust`, con su etiqueta y 2 días de antigüedad mínima, y la imagen de Rust sube a la vez en el Dockerfile y en la
+  CI. Las crates `laravel-rust-*` solo están en `Cargo.lock`: suben con `laravel-rust` (o con el mantenimiento del lockfile).
 
 Nada de compilar en el servidor: la verificación es la CI (regla del host).

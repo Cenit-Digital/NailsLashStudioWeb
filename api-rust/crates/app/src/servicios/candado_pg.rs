@@ -25,8 +25,7 @@ fn pg(error: &tokio_postgres::Error) -> ErrorServicio {
     ErrorServicio(format!("postgres: {error}"))
 }
 
-/// El candado sobre PostgreSQL.
-#[derive(Debug)]
+/// El candado sobre PostgreSQL. Su `Debug` no muestra la URL ni la contraseña.
 pub struct CandadoPg {
     url: String,
     /// La de `PGPASSWORD`: solo se usa si la URL no trae contraseña.
@@ -34,6 +33,16 @@ pub struct CandadoPg {
     /// Una por conexión: el tope del pool.
     permisos: Semaphore,
     libres: Mutex<Vec<Client>>,
+}
+
+impl std::fmt::Debug for CandadoPg {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CandadoPg")
+            .field("url", &"[oculta]")
+            .field("password", &self.password.as_ref().map(|_| "[oculta]"))
+            .field("permisos", &self.permisos.available_permits())
+            .finish_non_exhaustive()
+    }
 }
 
 impl CandadoPg {
@@ -62,7 +71,8 @@ impl CandadoPg {
     /// Si la URL no es válida.
     pub fn configuracion(&self) -> Result<tokio_postgres::Config, ErrorServicio> {
         let mut config: tokio_postgres::Config = self.url.parse().map_err(|e| pg(&e))?;
-        if config.get_password().is_none()
+        // Como libpq y node-postgres, una contraseña vacía en la URL cuenta como ninguna.
+        if config.get_password().is_none_or(<[u8]>::is_empty)
             && let Some(password) = &self.password
         {
             config.password(password.as_str());

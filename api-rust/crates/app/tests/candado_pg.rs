@@ -207,6 +207,25 @@ fn la_contrasena_de_la_url_gana_a_pgpassword() {
 }
 
 #[test]
+fn una_contrasena_vacia_en_la_url_cuenta_como_ninguna() {
+    let candado =
+        CandadoPg::new("postgresql://u:@pg:5432/citas".to_owned(), 1).con_password(Some("del-secret".to_owned()));
+    assert_eq!(
+        candado.configuracion().unwrap().get_password(),
+        Some(&b"del-secret"[..])
+    );
+}
+
+#[test]
+fn el_debug_no_muestra_ni_la_url_ni_la_contrasena() {
+    let candado = CandadoPg::new("postgresql://u:de-la-url@pg:5432/citas".to_owned(), 1)
+        .con_password(Some("del-secret".to_owned()));
+    let texto = format!("{candado:?}");
+    assert!(!texto.contains("de-la-url") && !texto.contains("del-secret"), "{texto}");
+    assert!(texto.contains("[oculta]"), "{texto}");
+}
+
+#[test]
 fn sin_pgpassword_ni_contrasena_en_la_url_va_sin_contrasena() {
     for password in [None, Some(String::new())] {
         let candado = CandadoPg::new("postgresql://u@pg:5432/citas".to_owned(), 1).con_password(password);
@@ -230,4 +249,15 @@ async fn conecta_con_la_url_sin_contrasena_y_pgpassword() {
         CandadoPg::new(variable("DATABASE_URL_SIN_CONTRASENA"), 1).con_password(Some(variable("PGPASSWORD_CI")));
     let resultado = candado.con_dia("2026-11-03", Box::pin(async { Ok(HECHO) })).await;
     assert!(resultado.is_ok(), "{resultado:?}");
+}
+
+#[laravel::test]
+#[ignore = "necesita PostgreSQL: DATABASE_URL_SIN_CONTRASENA (la CI lo corre con --ignored)"]
+async fn sin_pgpassword_la_url_sin_contrasena_no_entra_y_el_error_sube() {
+    let url =
+        std::env::var("DATABASE_URL_SIN_CONTRASENA").unwrap_or_else(|_| panic!("necesita DATABASE_URL_SIN_CONTRASENA"));
+    let candado = CandadoPg::new(url, 1);
+    let resultado = candado.con_dia("2026-11-03", Box::pin(async { Ok(HECHO) })).await;
+    let error = resultado.unwrap_err();
+    assert!(error.0.starts_with("postgres: "), "{error:?}");
 }
