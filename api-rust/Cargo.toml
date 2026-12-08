@@ -33,7 +33,7 @@ async-trait = "=0.1.92"
 # app: la caché de la ocupación comparte un único cálculo en curso (`Shared`), como la promesa de cache.ts.
 futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 # app: el candado del día (`pg_advisory_xact_lock`), como Atalaya y la Radio. Sin TLS: PostgreSQL interno del clúster.
-tokio-postgres = { version = "=0.7.18", default-features = false, features = ["runtime"] }
+tokio-postgres = { version = "=0.7.19", default-features = false, features = ["runtime"] }
 # app: las métricas de `/metrics` (H7), la misma crate y versión que la Radio, sin protobuf.
 prometheus-client = { version = "=0.26.0", default-features = false }
 # app: registro estructurado (el framework ya lo usa).
