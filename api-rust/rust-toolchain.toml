@@ -1,5 +1,5 @@
 # Versión EXACTA del compilador: la misma que la imagen de la CI. Laravel for Rust exige ≥1.99.
 [toolchain]
-channel = "1.100.0"
+channel = "1.100.1"
 profile = "minimal"
 components = ["rustfmt", "clippy"]
