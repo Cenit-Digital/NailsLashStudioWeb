@@ -25,7 +25,7 @@ serde_json = "=1.0.157"
 thiserror = "=2.0.21"
 # dominio: fechas de pared en Europe/Madrid con la base de zonas incrustada (la misma crate y versión mayor que el
 # framework, que la reexporta como `laravel::time`).
-jiff = { version = "=1.1.0", default-features = false, features = ["std", "tzdb-bundle-always"] }
+jiff = { version = "=1.1.1", default-features = false, features = ["std", "tzdb-bundle-always"] }
 # app: el runtime que ya trae el framework; solo lo que usa este backend (candado, dobles y esperas de los tests).
 tokio = { version = "=1.54.1", features = ["macros", "rt", "sync", "time"] }
 # app: los contratos `dyn` del contenedor de servicios (container.md, «Trait contracts»).
