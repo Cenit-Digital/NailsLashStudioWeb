@@ -18,7 +18,7 @@ publish = false
 dominio = { path = "crates/dominio" }
 # El framework, en la versión publicada que se mide (H9). Sin las features por defecto (inertia y minijinja): este backend
 # es una API JSON sin vistas. Sin `database`: el candado usa tokio-postgres directo (ver crates/app/src/servicios/candado_pg.rs).
-laravel-rust = { version = "=0.2.0", default-features = false }
+laravel-rust = { version = "=0.3.0", default-features = false }
 # dominio: (de)serialización del catálogo incrustado y de las respuestas.
 serde = { version = "=1.0.230", features = ["derive"] }
 serde_json = "=1.0.157"
