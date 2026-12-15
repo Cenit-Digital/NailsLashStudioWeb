@@ -37,7 +37,7 @@ tokio-postgres = { version = "=0.7.19", default-features = false, features = ["r
 # app: las métricas de `/metrics` (H7), la misma crate y versión que la Radio, sin protobuf.
 prometheus-client = { version = "=0.26.0", default-features = false }
 # app: registro estructurado (el framework ya lo usa).
-tracing = { version = "=0.1.44", default-features = false, features = ["std"] }
+tracing = { version = "=0.1.45", default-features = false, features = ["std"] }
 # app: base64 del MIME de Gmail (la misma versión mayor que el framework).
 base64 = "=0.23.1"
 # app: la query de `/dias` y `/horas`, decodificada como `URLSearchParams` (`+` es espacio).
