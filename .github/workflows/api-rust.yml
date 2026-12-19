@@ -57,7 +57,7 @@ jobs:
       image: rust:1.100.1-trixie@sha256:197e079cca950a0a98a9f397bc58ba4a2f5880904437a92cd43c02bf42245401
     services:
       postgres:
-        image: postgres:19-trixie@sha256:063f4a764cad949f953a00cc1495682c3f4cffdf8412b2c9270984041e274027
+        image: postgres:19-trixie@sha256:20b384dbfbfa8097f8714aac02995252948d22b8592121637f3dac525d031752
         env:
           POSTGRES_USER: citas
           POSTGRES_PASSWORD: citas-ci
