@@ -29,7 +29,7 @@ jiff = { version = "=1.1.1", default-features = false, features = ["std", "tzdb-
 # app: el runtime que ya trae el framework; solo lo que usa este backend (candado, dobles y esperas de los tests).
 tokio = { version = "=1.55.0", features = ["macros", "rt", "sync", "time"] }
 # app: los contratos `dyn` del contenedor de servicios (container.md, «Trait contracts»).
-async-trait = "=0.1.92"
+async-trait = "=0.1.95"
 # app: la caché de la ocupación comparte un único cálculo en curso (`Shared`), como la promesa de cache.ts.
 futures-util = { version = "=0.3.34", default-features = false, features = ["std"] }
 # app: el candado del día (`pg_advisory_xact_lock`), como Atalaya y la Radio. Sin TLS: PostgreSQL interno del clúster.
